@@ -5,9 +5,9 @@
     "prompt": "Which statement best describes Layer 0, Layer 1, and Layer 2?",
     "options": {
       "A": "L0 supports blockchain networks, L1 is a base chain, and L2 scales by building on an L1.",
-      "B": "L0 is a wallet, L1 is a browser, and L2 is a private key.",
-      "C": "L0 stores dashboards, L1 stores charts, and L2 stores alerts.",
-      "D": "L0 is always faster than every L1 and L2."
+      "B": "L0 is an execution environment, L1 is a bridge, and L2 is the wallet interface.",
+      "C": "L0 is the consensus protocol, L1 is an RPC service, and L2 is the application index.",
+      "D": "L0 is the dApp layer, L1 is the transaction relay, and L2 is the validator set."
     },
     "correct_option": "A",
     "base_points": 100,
@@ -19,10 +19,10 @@
     "topic": "Blockchain Layers",
     "prompt": "A wallet signs a request, a dApp creates it, and an RPC sends it to a chain. What runs the application's on-chain rules?",
     "options": {
-      "A": "The wallet address",
+      "A": "The RPC endpoint",
       "B": "The smart contract",
-      "C": "The RPC endpoint",
-      "D": "The dApp's color theme"
+      "C": "The wallet's signing interface",
+      "D": "The dApp's client-side transaction builder"
     },
     "correct_option": "B",
     "base_points": 100,
@@ -33,12 +33,12 @@
     "topic": "Blockchain Layers",
     "prompt": "In a simulated Ethereum exercise, what does a Solidity function marked `view` normally indicate?",
     "options": {
-      "A": "It reads contract state without changing blockchain state.",
-      "B": "It permanently deletes the contract.",
-      "C": "It creates a new wallet seed phrase.",
-      "D": "It guarantees the transaction has no network latency."
+      "A": "It submits a state-changing transaction without requiring gas.",
+      "B": "It restricts the function to calls from the contract owner.",
+      "C": "It reads contract state without changing blockchain state.",
+      "D": "It executes only after a validator confirms a transaction."
     },
-    "correct_option": "A",
+    "correct_option": "C",
     "base_points": 100,
     "explanation": "A Solidity `view` function reads state without modifying it. Simulated exercises do not require real keys, funds, or network transactions."
   },
@@ -47,12 +47,12 @@
     "topic": "Blockchain Layers",
     "prompt": "What is the key property of an Algorand atomic transaction group?",
     "options": {
-      "A": "Transactions in the group all succeed together or the group fails.",
-      "B": "Each transaction must use a different blockchain.",
-      "C": "The group bypasses consensus.",
-      "D": "Only the first transaction is recorded."
+      "A": "Each transaction is finalized separately before the next is evaluated.",
+      "B": "The group allows transactions to skip signature validation.",
+      "C": "All group transactions are processed by a single smart contract.",
+      "D": "Transactions in the group all succeed together or the group fails."
     },
-    "correct_option": "A",
+    "correct_option": "D",
     "base_points": 100,
     "explanation": "Atomic groups provide all-or-nothing behavior for the grouped transactions, so a partially completed group is not applied."
   },
@@ -61,12 +61,12 @@
     "topic": "Cybersecurity",
     "prompt": "Why should a server check permissions using the signed-in session instead of trusting a user ID in a request?",
     "options": {
-      "A": "A client can change a submitted user ID to access another user's data.",
-      "B": "It makes every request anonymous.",
-      "C": "It prevents the browser from sending JSON.",
-      "D": "It automatically encrypts the database."
+      "A": "A client can alter a submitted user ID and request another user's data.",
+      "B": "The server-validated session establishes identity independently of client input.",
+      "C": "The browser cannot reliably retain a user ID between page loads.",
+      "D": "Session checks automatically encrypt database records at rest."
     },
-    "correct_option": "A",
+    "correct_option": "B",
     "base_points": 100,
     "explanation": "Identity and authorization must come from the server-validated session. Client-supplied identifiers are input, not proof of permission.",
     "station_code": "STN-02"
@@ -76,10 +76,10 @@
     "topic": "Cybersecurity",
     "prompt": "What is a good way to store a user's password?",
     "options": {
-      "A": "Store the original password in a log.",
-      "B": "Encrypt it with a key included in the app.",
+      "A": "Use a fast unsalted hash so repeated passwords have identical digests.",
+      "B": "Encrypt passwords with a key bundled in the server application.",
       "C": "Store a salted, slow password hash.",
-      "D": "Store it in a QR code."
+      "D": "Store reversible ciphertext alongside the user's profile."
     },
     "correct_option": "C",
     "base_points": 100,
@@ -90,12 +90,12 @@
     "topic": "IoT and AIoT",
     "prompt": "What is one practical benefit of checking an IoT sensor's readings before acting on them?",
     "options": {
-      "A": "It can reject missing or implausible readings before they affect a decision.",
-      "B": "It guarantees the sensor never needs power.",
-      "C": "It makes every sensor reading public.",
-      "D": "It turns the sensor into a blockchain."
+      "A": "It estimates sensor calibration drift without a known reference measurement.",
+      "B": "It calibrates sensor hardware whenever a sample falls outside its range.",
+      "C": "It compresses every reading without losing precision or metadata.",
+      "D": "It prevents stale or out-of-range readings from triggering control actions."
     },
-    "correct_option": "A",
+    "correct_option": "D",
     "base_points": 100,
     "explanation": "Validation helps detect stale, missing, or out-of-range readings so downstream systems can respond safely.",
     "station_code": "STN-03"
@@ -103,58 +103,58 @@
   {
     "id": "iot-02",
     "topic": "IoT and AIoT",
-    "prompt": "In AIoT, what does AI most commonly add to connected devices?",
+    "prompt": "A soil-moisture controller must keep irrigation safe when Wi-Fi drops. Which AIoT design best balances latency and availability?",
     "options": {
-      "A": "Local or cloud analysis that can identify patterns in device data.",
-      "B": "A requirement that every device use a camera.",
-      "C": "A replacement for network security.",
-      "D": "A guarantee that predictions are always correct."
+      "A": "Run a lightweight edge decision locally with a safe fallback; use cloud analysis for heavier, non-urgent models.",
+      "B": "Send every sensor sample to the cloud and wait for a response before controlling the pump.",
+      "C": "Disable local rules and continue the last cloud command until connectivity returns.",
+      "D": "Use edge inference for every task and remove monitoring of model confidence."
     },
     "correct_option": "A",
     "base_points": 100,
-    "explanation": "AI can analyze IoT data to find patterns or support decisions, but its output still needs validation and does not replace security controls."
+    "explanation": "Edge inference can keep time-sensitive control responsive during a network outage, while a local safe fallback protects the system. Cloud processing can still support heavier analysis when connectivity is available."
   },
   {
     "id": "observability-01",
     "topic": "Grafana and Observability",
     "prompt": "What is Grafana primarily used for in a typical observability setup?",
     "options": {
-      "A": "Viewing dashboards and visualizing metrics from data sources.",
-      "B": "Creating a Layer 1 blockchain.",
-      "C": "Signing wallet transactions.",
-      "D": "Executing Solidity bytecode."
+      "A": "Collecting and storing raw application logs from every host.",
+      "B": "Executing Solidity bytecode and validating blockchain blocks.",
+      "C": "Visualizing metrics and other signals queried from data sources.",
+      "D": "Forwarding RPC requests to blockchain nodes and signing transactions."
     },
-    "correct_option": "A",
+    "correct_option": "C",
     "base_points": 100,
     "explanation": "Grafana is an observability and visualization tool. It is not a blockchain layer, wallet, RPC endpoint, or smart-contract execution engine."
   },
   {
     "id": "observability-02",
     "topic": "Grafana and Observability",
-    "prompt": "Which signal is commonly shown on an application health dashboard?",
+    "prompt": "A dashboard shows p95 latency and the HTTP 5xx rate rising together after a release. What is the best first interpretation?",
     "options": {
-      "A": "Request latency over time",
-      "B": "A participant's password",
-      "C": "A private wallet seed",
-      "D": "The color of a QR station sign"
+      "A": "Traffic probably fell, so the service is responding faster to fewer requests.",
+      "B": "The latency rise is expected because the dashboard is sampling more frequently.",
+      "C": "The error spike is likely unrelated because latency and errors are separate signals.",
+      "D": "The release may have degraded service; correlate the time series with deploys and traces."
     },
-    "correct_option": "A",
+    "correct_option": "D",
     "base_points": 100,
-    "explanation": "Latency, error rate, and traffic are common service-health signals. Dashboards should not expose secrets or personal credentials."
+    "explanation": "A simultaneous increase in tail latency and server errors can indicate a release-related regression. Correlate metrics with deployment timing, traffic, and traces before deciding on mitigation."
   },
   {
     "id": "renewables-01",
     "topic": "Renewables and SDGs",
-    "prompt": "Which energy source is renewable because it is replenished naturally on a human timescale?",
+    "prompt": "A solar microgrid powers a smart-irrigation pump during a cloudy afternoon. Which design trade-off is most relevant?",
     "options": {
-      "A": "Solar energy",
-      "B": "Coal",
-      "C": "Diesel fuel",
-      "D": "Uranium ore"
+      "A": "Schedule flexible pumping near solar generation and size storage against irrigation needs and cloudy periods.",
+      "B": "Run the pump only at peak demand and rely on the inverter to create additional stored energy.",
+      "C": "Oversize the PV array and ignore battery losses, seasonal output, and water-storage capacity.",
+      "D": "Keep the pump continuously on so the microgrid's electrical load remains constant."
     },
     "correct_option": "A",
     "base_points": 100,
-    "explanation": "Solar energy is continually replenished by sunlight. Renewable energy supports cleaner energy systems and climate action.",
+    "explanation": "Scheduling flexible pumping during high solar output reduces storage requirements; battery capacity, weather variability, water storage, and irrigation timing still determine reliability.",
     "station_code": "STN-04"
   },
   {
@@ -162,10 +162,10 @@
     "topic": "Renewables and SDGs",
     "prompt": "Which UN Sustainable Development Goal focuses on affordable and clean energy?",
     "options": {
-      "A": "SDG 4",
-      "B": "SDG 7",
-      "C": "SDG 12",
-      "D": "SDG 16"
+      "A": "SDG 12, responsible consumption and production",
+      "B": "SDG 7, affordable and clean energy",
+      "C": "SDG 9, industry, innovation, and infrastructure",
+      "D": "SDG 13, climate action"
     },
     "correct_option": "B",
     "base_points": 100,

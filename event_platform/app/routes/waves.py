@@ -140,12 +140,17 @@ def create_waves_router(
             "active_wave": wave,
             "stations": stations,
         }
-        serialized = json.dumps(snapshot, sort_keys=True, separators=(",", ":"))
+        etag_snapshot = {key: value for key, value in snapshot.items() if key != "server_time"}
+        serialized = json.dumps(etag_snapshot, sort_keys=True, separators=(",", ":"))
         etag = f'"{hashlib.sha256(serialized.encode("utf-8")).hexdigest()}"'
         headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
         if request.headers.get("If-None-Match") == etag:
             return Response(status_code=304, headers=headers)
-        return Response(content=serialized, media_type="application/json", headers=headers)
+        return Response(
+            content=json.dumps(snapshot, sort_keys=True, separators=(",", ":")),
+            media_type="application/json",
+            headers=headers,
+        )
 
     @router.post("/api/v1/waves/{wave_id}/submit", dependencies=[Depends(csrf_dependency)])
     def submit_wave(

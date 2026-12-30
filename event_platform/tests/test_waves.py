@@ -92,8 +92,10 @@ def wave_state(member):
     return member["client"].get("/api/v1/me/state")
 
 
-def submit_wave(member, wave_id, answer="A", idempotency_key=None):
+def submit_wave(member, wave_id, answer=None, idempotency_key=None):
     participant = member["client"]
+    if answer is None:
+        answer = load_questions()[QUESTION_PATH]["correct_option"]
     return participant.post(
         f"/api/v1/waves/{wave_id}/submit",
         headers={"X-CSRF-Token": participant.cookies["qrheist_csrf"]},
@@ -143,6 +145,20 @@ def test_question_pack_is_mcq_only_and_rejects_bad_option_keys(tmp_path):
     assert len(questions) == 12
     assert sum(question["topic"] == "Blockchain Layers" for question in questions.values()) >= 4
     assert sum(question.get("station_code") is not None for question in questions.values()) == 4
+    assert {
+        option: sum(question["correct_option"] == option for question in questions.values())
+        for option in ("A", "B", "C", "D")
+    } == {"A": 3, "B": 3, "C": 3, "D": 3}
+    assert {
+        question["station_code"]: question_id
+        for question_id, question in questions.items()
+        if question.get("station_code")
+    } == {
+        "STN-01": "layers-01",
+        "STN-02": "cyber-01",
+        "STN-03": "iot-01",
+        "STN-04": "renewables-01",
+    }
     for question in questions.values():
         assert set(question["options"]) == {"A", "B", "C", "D"}
         assert question["correct_option"] in question["options"]
@@ -294,6 +310,9 @@ def test_wave_selected_privacy_rejects_non_selected_and_reveals_only_after_close
     late_state = wave_state(selected).json()["active_wave"]
     assert late_state["status"] == "CLOSED"
     assert late_state["reveal"] is None
+    waiting_closed_state = wave_state(waiting).json()["active_wave"]
+    assert waiting_closed_state["question"] is None
+    assert waiting_closed_state["reveal"] is None
     revealed = client.post(
         f"/api/v1/admin/waves/{wave_id}/reveal",
         headers={"X-CSRF-Token": client.cookies["qrheist_csrf"]},
@@ -303,6 +322,10 @@ def test_wave_selected_privacy_rejects_non_selected_and_reveals_only_after_close
     assert reveal_state["question"]["correct_option"] == "A"
     assert reveal_state["reveal"]["correct_option"] == "A"
     assert "Layer 0 describes foundational network" in reveal_state["reveal"]["explanation"]
+    waiting_revealed_state = wave_state(waiting).json()["active_wave"]
+    assert waiting_revealed_state["question"]["correct_option"] == "A"
+    assert waiting_revealed_state["reveal"]["correct_option"] == "A"
+    assert waiting_revealed_state["reveal"]["explanation"] == reveal_state["reveal"]["explanation"]
 
 
 def test_whole_team_wave_uniqueness_and_idempotency_retry(wave_env):
@@ -490,7 +513,7 @@ def test_score_adjustment_and_provisional_public_scoreboard(wave_env):
 
 
 def test_state_etag_supports_conditional_polling(wave_env):
-    client, _ = wave_env
+    client, clock = wave_env
     setup_admin(client)
     _, members = provision_team(client, "Alpha")
     first = wave_state(members[0])
@@ -498,6 +521,7 @@ def test_state_etag_supports_conditional_polling(wave_env):
     assert first.headers.get("etag")
     assert first.json()["server_time"] == "2026-12-30T10:00:00Z"
 
+    clock.advance(5)
     cached = members[0]["client"].get(
         "/api/v1/me/state",
         headers={"If-None-Match": first.headers["etag"]},

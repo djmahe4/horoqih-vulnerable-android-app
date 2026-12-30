@@ -377,7 +377,7 @@ class WaveService:
         status = wave["status"]
         if status == "OPEN" and parse_timestamp(self._now()) >= parse_timestamp(wave["closes_at"]):
             status = "CLOSED"
-        show_question = role != "WAITING_ON_TEAMMATE"
+        show_question = role != "WAITING_ON_TEAMMATE" or status == "REVEALED"
         return {
             "wave_id": wave["wave_id"],
             "audience": wave["audience"],
