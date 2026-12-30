@@ -1,6 +1,6 @@
 # QR Heist x Tech Rush — event platform
 
-P1 provides the FastAPI/SQLite authentication foundation. It is separate from
+P1/P2 provide the FastAPI/SQLite authentication and QR-gate foundation. It is separate from
 the Android application in the parent directory and does not use or modify it.
 
 ## Run locally
@@ -29,6 +29,15 @@ Login and join endpoints use in-memory sliding-window limits (10 admin logins
 per five minutes per IP and username; 15 joins per five minutes per IP).
 Deploy one application process behind the event Wi-Fi reverse proxy; no device
 polling or heartbeat is needed.
+
+Four static stations (`STN-01` through `STN-04`) are seeded at startup. An
+authenticated admin can download printable PNGs from
+`GET /api/v1/admin/stations/{station_code}/qr.png`; each encodes only the
+station code. Participants scan or type the code through
+`POST /api/v1/qr/scan`. Gates are isolated per team and station, use a
+180-second cooldown after wrong-device scans, and permit at most two timed
+reassignments before fixing the third assignee. Admin gate overrides require a
+reason and append immutable audit entries.
 
 ## Tests
 

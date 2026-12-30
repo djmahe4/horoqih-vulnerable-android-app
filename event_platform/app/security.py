@@ -58,6 +58,7 @@ class SlidingWindowRateLimiter:
         admin_ip_limit: int = 10,
         admin_username_limit: int = 10,
         join_ip_limit: int = 15,
+        gate_scan_limit: int = 30,
         max_buckets: int = 4096,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -72,6 +73,7 @@ class SlidingWindowRateLimiter:
             admin_ip_limit=admin_ip_limit,
             admin_username_limit=admin_username_limit,
             join_ip_limit=join_ip_limit,
+            gate_scan_limit=gate_scan_limit,
         )
 
     def configure(
@@ -81,12 +83,14 @@ class SlidingWindowRateLimiter:
         admin_ip_limit: int | None = None,
         admin_username_limit: int | None = None,
         join_ip_limit: int | None = None,
+        gate_scan_limit: int | None = None,
     ) -> None:
         values = {
             "window_seconds": window_seconds,
             "admin_ip_limit": admin_ip_limit,
             "admin_username_limit": admin_username_limit,
             "join_ip_limit": join_ip_limit,
+            "gate_scan_limit": gate_scan_limit,
         }
         for name, value in values.items():
             if value is not None and value <= 0:
@@ -100,6 +104,8 @@ class SlidingWindowRateLimiter:
                 self.admin_username_limit = admin_username_limit
             if join_ip_limit is not None:
                 self.join_ip_limit = join_ip_limit
+            if gate_scan_limit is not None:
+                self.gate_scan_limit = gate_scan_limit
             self._attempts.clear()
 
     def reset(self) -> None:
@@ -154,3 +160,7 @@ class SlidingWindowRateLimiter:
     def allow_join(self, ip_address: str) -> bool:
         with self._lock:
             return self._allow("join_ip", ip_address, self.join_ip_limit, self._clock())
+
+    def allow_gate_scan(self, session_key: str) -> bool:
+        with self._lock:
+            return self._allow("gate_scan_session", session_key, self.gate_scan_limit, self._clock())
