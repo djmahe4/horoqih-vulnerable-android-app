@@ -13,9 +13,15 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .config import cookie_secure, database_path
+from .config import (
+    cookie_secure,
+    configured_secret_key,
+    configured_session_ttl_seconds,
+    database_path,
+)
 from .db import connect, initialize_database, transaction
 from .security import (
+    SlidingWindowRateLimiter,
     constant_time_equal,
     hash_password,
     new_join_code,
@@ -29,8 +35,9 @@ logger = logging.getLogger(__name__)
 PARTICIPANT_COOKIE = "qrheist_session"
 ADMIN_COOKIE = "qrheist_admin"
 CSRF_COOKIE = "qrheist_csrf"
-SESSION_TTL = timedelta(hours=12)
 PREAUTH_CSRF_TTL = timedelta(minutes=10)
+DUMMY_ADMIN_SALT = b"qrheist-dummy-admin-salt"
+_, DUMMY_ADMIN_PASSWORD_HASH = hash_password("not-a-real-admin-password", DUMMY_ADMIN_SALT)
 
 
 class APIError(Exception):
@@ -113,7 +120,7 @@ def error_response(status_code: int, code: str, message: str, details: dict[str,
     )
 
 
-def set_cookie(response: Response, name: str, value: str, *, httponly: bool) -> None:
+def set_cookie(response: Response, name: str, value: str, *, httponly: bool, max_age: int) -> None:
     response.set_cookie(
         name,
         value,
@@ -121,7 +128,7 @@ def set_cookie(response: Response, name: str, value: str, *, httponly: bool) -> 
         secure=cookie_secure(),
         samesite="lax",
         path="/",
-        max_age=int(SESSION_TTL.total_seconds()) if httponly else int(PREAUTH_CSRF_TTL.total_seconds()),
+        max_age=max_age,
     )
 
 
@@ -140,10 +147,15 @@ def get_session(request: Request, connection: sqlite3.Connection, role: str):
         SELECT * FROM sessions
         WHERE token_hash = ? AND role = ? AND revoked_at IS NULL
         """,
-        (token_hash(raw_token), role),
+        (token_hash(raw_token, request.app.state.secret_key), role),
     ).fetchone()
     if session is None or parse_iso(session["expires_at"]) <= utc_now():
         raise api_error(401, "UNAUTHORIZED", "Your session has expired. Please sign in again.")
+    if role == "participant":
+        connection.execute(
+            "UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?",
+            (isoformat(utc_now()), token_hash(raw_token, request.app.state.secret_key)),
+        )
     return session
 
 
@@ -161,7 +173,8 @@ def require_csrf(request: Request, connection: sqlite3.Connection) -> None:
     if not cookie_token or not header_token or not constant_time_equal(cookie_token, header_token):
         raise api_error(403, "CSRF_FAILED", "Refresh the page and try again.")
 
-    hashed = token_hash(cookie_token)
+    secret_key = request.app.state.secret_key
+    hashed = token_hash(cookie_token, secret_key)
     session_token = request.cookies.get(ADMIN_COOKIE) or request.cookies.get(PARTICIPANT_COOKIE)
     if session_token:
         session = connection.execute(
@@ -169,7 +182,7 @@ def require_csrf(request: Request, connection: sqlite3.Connection) -> None:
             SELECT csrf_hash FROM sessions
             WHERE token_hash = ? AND revoked_at IS NULL
             """,
-            (token_hash(session_token),),
+            (token_hash(session_token, secret_key),),
         ).fetchone()
         if session and constant_time_equal(session["csrf_hash"], hashed):
             return
@@ -207,6 +220,8 @@ def admin_dependency(
 def create_session(
     connection: sqlite3.Connection,
     *,
+    secret_key: str,
+    session_ttl: timedelta,
     role: str,
     admin_id: str | None = None,
     participant_id: str | None = None,
@@ -215,27 +230,33 @@ def create_session(
 ) -> tuple[str, str, str]:
     raw_token = new_token()
     csrf_token = new_token()
-    expires_at = isoformat(utc_now() + SESSION_TTL)
+    now = isoformat(utc_now())
+    expires_at = isoformat(utc_now() + session_ttl)
     connection.execute(
         """
         INSERT INTO sessions(
             token_hash, role, admin_id, participant_id, team_id, device_reg_id,
-            csrf_hash, created_at, expires_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            csrf_hash, created_at, last_seen_at, expires_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            token_hash(raw_token),
+            token_hash(raw_token, secret_key),
             role,
             admin_id,
             participant_id,
             team_id,
             device_reg_id,
-            token_hash(csrf_token),
-            isoformat(utc_now()),
+            token_hash(csrf_token, secret_key),
+            now,
+            now,
             expires_at,
         ),
     )
     return raw_token, csrf_token, expires_at
+
+
+def request_ip(request: Request) -> str:
+    return request.client.host if request.client is not None else "unknown"
 
 
 def slugify(alias: str) -> str:
@@ -245,16 +266,33 @@ def slugify(alias: str) -> str:
     return slug[:48]
 
 
-def create_app(database: str | Path | None = None) -> FastAPI:
+def create_app(
+    database: str | Path | None = None,
+    *,
+    secret_key: str | None = None,
+    session_ttl_seconds: int | None = None,
+    rate_limiter: SlidingWindowRateLimiter | None = None,
+) -> FastAPI:
     selected_database = Path(database) if database else database_path()
+    selected_secret_key = secret_key if secret_key is not None else configured_secret_key()
+    selected_session_ttl_seconds = (
+        session_ttl_seconds if session_ttl_seconds is not None else configured_session_ttl_seconds()
+    )
+    if selected_session_ttl_seconds <= 0:
+        raise ValueError("session_ttl_seconds must be a positive integer")
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        if len(application.state.secret_key.encode("utf-8")) < 32:
+            raise RuntimeError("SECRET_KEY must be configured with at least 32 bytes.")
         initialize_database(application.state.database_path)
         yield
 
     app = FastAPI(title="QR Heist x Tech Rush API", version="1.0.0", lifespan=lifespan)
     app.state.database_path = selected_database
+    app.state.secret_key = selected_secret_key
+    app.state.session_ttl = timedelta(seconds=selected_session_ttl_seconds)
+    app.state.rate_limiter = rate_limiter or SlidingWindowRateLimiter()
 
     @app.exception_handler(APIError)
     async def api_error_handler(_: Request, exc: APIError):
@@ -286,15 +324,25 @@ def create_app(database: str | Path | None = None) -> FastAPI:
         return {"status": "ok", "db": "ok"}
 
     @app.get("/api/v1/auth/csrf", status_code=204)
-    def issue_csrf(response: Response, connection: Annotated[sqlite3.Connection, Depends(get_db)]):
+    def issue_csrf(
+        request: Request,
+        response: Response,
+        connection: Annotated[sqlite3.Connection, Depends(get_db)],
+    ):
         now = utc_now()
         connection.execute("DELETE FROM preauth_csrf WHERE expires_at <= ?", (isoformat(now),))
         token = new_token()
         connection.execute(
             "INSERT INTO preauth_csrf(token_hash, expires_at) VALUES (?, ?)",
-            (token_hash(token), isoformat(now + PREAUTH_CSRF_TTL)),
+            (token_hash(token, request.app.state.secret_key), isoformat(now + PREAUTH_CSRF_TTL)),
         )
-        set_cookie(response, CSRF_COOKIE, token, httponly=False)
+        set_cookie(
+            response,
+            CSRF_COOKIE,
+            token,
+            httponly=False,
+            max_age=int(PREAUTH_CSRF_TTL.total_seconds()),
+        )
         response.status_code = 204
         return response
 
@@ -314,11 +362,21 @@ def create_app(database: str | Path | None = None) -> FastAPI:
                 "INSERT INTO admins(id, username, password_salt, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
                 (admin_id, body.username, salt, password_digest, isoformat(utc_now())),
             )
-            token, csrf_token, _ = create_session(connection, role="admin", admin_id=admin_id)
+            token, csrf_token, _ = create_session(
+                connection,
+                secret_key=request.app.state.secret_key,
+                session_ttl=request.app.state.session_ttl,
+                role="admin",
+                admin_id=admin_id,
+            )
+        session_max_age = int(request.app.state.session_ttl.total_seconds())
         response.delete_cookie(PARTICIPANT_COOKIE, path="/", secure=cookie_secure(), samesite="lax")
-        set_cookie(response, ADMIN_COOKIE, token, httponly=True)
-        set_cookie(response, CSRF_COOKIE, csrf_token, httponly=False)
-        connection.execute("DELETE FROM preauth_csrf WHERE token_hash = ?", (token_hash(request.cookies[CSRF_COOKIE]),))
+        set_cookie(response, ADMIN_COOKIE, token, httponly=True, max_age=session_max_age)
+        set_cookie(response, CSRF_COOKIE, csrf_token, httponly=False, max_age=session_max_age)
+        connection.execute(
+            "DELETE FROM preauth_csrf WHERE token_hash = ?",
+            (token_hash(request.cookies[CSRF_COOKIE], request.app.state.secret_key),),
+        )
         return {"admin": {"id": admin_id, "username": body.username}}
 
     @app.post("/api/v1/admin/login", dependencies=[Depends(csrf_dependency)])
@@ -328,19 +386,37 @@ def create_app(database: str | Path | None = None) -> FastAPI:
         response: Response,
         connection: Annotated[sqlite3.Connection, Depends(get_db)],
     ):
+        limiter = request.app.state.rate_limiter
+        if not limiter.allow_admin_login(request_ip(request), body.username):
+            raise api_error(429, "RATE_LIMITED", "Too many login attempts. Please wait before trying again.")
         admin = connection.execute(
             "SELECT * FROM admins WHERE username = ? COLLATE NOCASE",
             (body.username,),
         ).fetchone()
-        if admin is None or not verify_password(body.password, admin["password_salt"], admin["password_hash"]):
+        if admin is None:
+            verify_password(body.password, DUMMY_ADMIN_SALT, DUMMY_ADMIN_PASSWORD_HASH)
+            valid_password = False
+        else:
+            valid_password = verify_password(body.password, admin["password_salt"], admin["password_hash"])
+        if not valid_password:
             raise api_error(401, "UNAUTHORIZED", "Username or password is incorrect.")
-        token, csrf_token, _ = create_session(connection, role="admin", admin_id=admin["id"])
+        token, csrf_token, _ = create_session(
+            connection,
+            secret_key=request.app.state.secret_key,
+            session_ttl=request.app.state.session_ttl,
+            role="admin",
+            admin_id=admin["id"],
+        )
+        session_max_age = int(request.app.state.session_ttl.total_seconds())
         response.delete_cookie(PARTICIPANT_COOKIE, path="/", secure=cookie_secure(), samesite="lax")
-        set_cookie(response, ADMIN_COOKIE, token, httponly=True)
-        set_cookie(response, CSRF_COOKIE, csrf_token, httponly=False)
+        set_cookie(response, ADMIN_COOKIE, token, httponly=True, max_age=session_max_age)
+        set_cookie(response, CSRF_COOKIE, csrf_token, httponly=False, max_age=session_max_age)
         preauth = request.cookies.get(CSRF_COOKIE)
         if preauth:
-            connection.execute("DELETE FROM preauth_csrf WHERE token_hash = ?", (token_hash(preauth),))
+            connection.execute(
+                "DELETE FROM preauth_csrf WHERE token_hash = ?",
+                (token_hash(preauth, request.app.state.secret_key),),
+            )
         return {"admin": {"id": admin["id"], "username": admin["username"]}}
 
     @app.post("/api/v1/admin/logout", status_code=204, dependencies=[Depends(csrf_dependency)])
@@ -353,7 +429,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
         raw_token = request.cookies.get(ADMIN_COOKIE)
         connection.execute(
             "UPDATE sessions SET revoked_at = ? WHERE token_hash = ?",
-            (isoformat(utc_now()), token_hash(raw_token)),
+            (isoformat(utc_now()), token_hash(raw_token, request.app.state.secret_key)),
         )
         clear_auth_cookies(response)
         response.status_code = 204
@@ -365,6 +441,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
     )
     def create_team(
         body: TeamCreate,
+        request: Request,
         connection: Annotated[sqlite3.Connection, Depends(get_db)],
         admin: Annotated[sqlite3.Row, Depends(admin_dependency)],
     ):
@@ -388,7 +465,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
                 )
                 connection.execute(
                     "INSERT INTO join_codes(code_hash, participant_id, created_at) VALUES (?, ?, ?)",
-                    (token_hash(join_code), participant_id, created_at),
+                    (token_hash(join_code, request.app.state.secret_key), participant_id, created_at),
                 )
                 join_codes.append({"participant_id": participant_id, "join_code": join_code})
             connection.execute(
@@ -401,6 +478,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
     def update_availability(
         participant_id: str,
         body: AvailabilityUpdate,
+        request: Request,
         connection: Annotated[sqlite3.Connection, Depends(get_db)],
         admin: Annotated[sqlite3.Row, Depends(admin_dependency)],
     ):
@@ -430,7 +508,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
                 join_code = new_join_code()
                 connection.execute(
                     "INSERT INTO join_codes(code_hash, participant_id, created_at) VALUES (?, ?, ?)",
-                    (token_hash(join_code), participant_id, now),
+                    (token_hash(join_code, request.app.state.secret_key), participant_id, now),
                 )
             connection.execute(
                 """
@@ -451,7 +529,10 @@ def create_app(database: str | Path | None = None) -> FastAPI:
         response: Response,
         connection: Annotated[sqlite3.Connection, Depends(get_db)],
     ):
-        join_hash = token_hash(body.join_code.upper())
+        limiter = request.app.state.rate_limiter
+        if not limiter.allow_join(request_ip(request)):
+            raise api_error(429, "RATE_LIMITED", "Too many check-in attempts. Please wait before trying again.")
+        join_hash = token_hash(body.join_code.upper(), request.app.state.secret_key)
         now = utc_now()
         with transaction(connection):
             row = connection.execute(
@@ -489,6 +570,8 @@ def create_app(database: str | Path | None = None) -> FastAPI:
             )
             session_token, csrf_token, _ = create_session(
                 connection,
+                secret_key=request.app.state.secret_key,
+                session_ttl=request.app.state.session_ttl,
                 role="participant",
                 participant_id=row["participant_id"],
                 team_id=row["team_id"],
@@ -496,10 +579,14 @@ def create_app(database: str | Path | None = None) -> FastAPI:
             )
         preauth = request.cookies.get(CSRF_COOKIE)
         if preauth:
-            connection.execute("DELETE FROM preauth_csrf WHERE token_hash = ?", (token_hash(preauth),))
+            connection.execute(
+                "DELETE FROM preauth_csrf WHERE token_hash = ?",
+                (token_hash(preauth, request.app.state.secret_key),),
+            )
         response.delete_cookie(ADMIN_COOKIE, path="/", secure=cookie_secure(), samesite="lax")
-        set_cookie(response, PARTICIPANT_COOKIE, session_token, httponly=True)
-        set_cookie(response, CSRF_COOKIE, csrf_token, httponly=False)
+        session_max_age = int(request.app.state.session_ttl.total_seconds())
+        set_cookie(response, PARTICIPANT_COOKIE, session_token, httponly=True, max_age=session_max_age)
+        set_cookie(response, CSRF_COOKIE, csrf_token, httponly=False, max_age=session_max_age)
         return {
             "device_reg_id": device_reg_id,
             "participant": {
@@ -521,7 +608,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
         raw_token = request.cookies.get(PARTICIPANT_COOKIE)
         connection.execute(
             "UPDATE sessions SET revoked_at = ? WHERE token_hash = ?",
-            (isoformat(utc_now()), token_hash(raw_token)),
+            (isoformat(utc_now()), token_hash(raw_token, request.app.state.secret_key)),
         )
         clear_auth_cookies(response)
         response.status_code = 204

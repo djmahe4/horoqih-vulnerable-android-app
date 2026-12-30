@@ -1,14 +1,22 @@
 import hashlib
 import hmac
 import secrets
+import time
+from collections import defaultdict, deque
+from threading import Lock
+from typing import Callable
 
 
 def new_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def token_hash(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+def token_hash(token: str, secret_key: str) -> str:
+    return hmac.new(
+        secret_key.encode("utf-8"),
+        token.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
 
 
 def new_join_code() -> str:
@@ -37,3 +45,86 @@ def verify_password(password: str, salt: bytes, expected_hash: bytes) -> bool:
 
 def constant_time_equal(left: str, right: str) -> bool:
     return hmac.compare_digest(left.encode("utf-8"), right.encode("utf-8"))
+
+
+class SlidingWindowRateLimiter:
+    def __init__(
+        self,
+        *,
+        window_seconds: float = 300,
+        admin_ip_limit: int = 10,
+        admin_username_limit: int = 10,
+        join_ip_limit: int = 15,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._clock = clock
+        self._lock = Lock()
+        self._attempts: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+        self.configure(
+            window_seconds=window_seconds,
+            admin_ip_limit=admin_ip_limit,
+            admin_username_limit=admin_username_limit,
+            join_ip_limit=join_ip_limit,
+        )
+
+    def configure(
+        self,
+        *,
+        window_seconds: float | None = None,
+        admin_ip_limit: int | None = None,
+        admin_username_limit: int | None = None,
+        join_ip_limit: int | None = None,
+    ) -> None:
+        values = {
+            "window_seconds": window_seconds,
+            "admin_ip_limit": admin_ip_limit,
+            "admin_username_limit": admin_username_limit,
+            "join_ip_limit": join_ip_limit,
+        }
+        for name, value in values.items():
+            if value is not None and value <= 0:
+                raise ValueError(f"{name} must be greater than zero")
+        with self._lock:
+            if window_seconds is not None:
+                self.window_seconds = float(window_seconds)
+            if admin_ip_limit is not None:
+                self.admin_ip_limit = admin_ip_limit
+            if admin_username_limit is not None:
+                self.admin_username_limit = admin_username_limit
+            if join_ip_limit is not None:
+                self.join_ip_limit = join_ip_limit
+            self._attempts.clear()
+
+    def reset(self) -> None:
+        with self._lock:
+            self._attempts.clear()
+
+    def _allow(self, category: str, key: str, limit: int, now: float) -> bool:
+        bucket_key = (category, key)
+        attempts = self._attempts[bucket_key]
+        cutoff = now - self.window_seconds
+        while attempts and attempts[0] <= cutoff:
+            attempts.popleft()
+        if not attempts:
+            self._attempts.pop(bucket_key, None)
+            attempts = self._attempts[bucket_key]
+        if len(attempts) >= limit:
+            return False
+        attempts.append(now)
+        return True
+
+    def allow_admin_login(self, ip_address: str, username: str) -> bool:
+        with self._lock:
+            now = self._clock()
+            ip_allowed = self._allow("admin_login_ip", ip_address, self.admin_ip_limit, now)
+            username_allowed = self._allow(
+                "admin_login_username",
+                username.strip().casefold(),
+                self.admin_username_limit,
+                now,
+            )
+            return ip_allowed and username_allowed
+
+    def allow_join(self, ip_address: str) -> bool:
+        with self._lock:
+            return self._allow("join_ip", ip_address, self.join_ip_limit, self._clock())

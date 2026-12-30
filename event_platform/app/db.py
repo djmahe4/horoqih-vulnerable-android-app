@@ -21,6 +21,12 @@ def initialize_database(path: str | Path) -> None:
     try:
         connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        session_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(sessions)").fetchall()
+        }
+        if "last_seen_at" not in session_columns:
+            connection.execute("ALTER TABLE sessions ADD COLUMN last_seen_at TEXT")
+            connection.execute("UPDATE sessions SET last_seen_at = created_at WHERE last_seen_at IS NULL")
     finally:
         connection.close()
 

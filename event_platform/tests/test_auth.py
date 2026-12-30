@@ -1,7 +1,12 @@
 from conftest import create_team, csrf_headers, join_participant, setup_admin
+from app.db import connect
+from app.main import create_app
+from app.security import token_hash
+from fastapi.testclient import TestClient
 
 
 ADMIN_PASSWORD = "a-strong-password-123"
+TEST_SECRET_KEY = "test-only-secret-key-with-at-least-32-bytes"
 
 
 def test_admin_first_run_setup_and_login(client):
@@ -17,6 +22,7 @@ def test_admin_first_run_setup_and_login(client):
     assert client.cookies.get("qrheist_csrf")
     set_cookies = setup.headers.get_list("set-cookie")
     assert any("qrheist_admin=" in item and "httponly" in item.lower() for item in set_cookies)
+    assert any("qrheist_admin=" in item and "max-age=21600" in item.lower() for item in set_cookies)
     assert any("qrheist_csrf=" in item and "httponly" not in item.lower() for item in set_cookies)
 
     response = client.post(
@@ -47,6 +53,16 @@ def test_join_creates_four_slots_and_fifth_player_gets_team_full(client):
     team = create_team(client, "Alpha")
     assert len(team["join_codes"]) == 4
     assert team["team"]["slug"] == "alpha"
+    connection = connect(client.app.state.database_path)
+    try:
+        stored_hashes = {
+            row["code_hash"]
+            for row in connection.execute("SELECT code_hash FROM join_codes").fetchall()
+        }
+        assert token_hash(team["join_codes"][0]["join_code"], TEST_SECRET_KEY) in stored_hashes
+        assert team["join_codes"][0]["join_code"] not in stored_hashes
+    finally:
+        connection.close()
 
     for index, item in enumerate(team["join_codes"], start=1):
         response = join_participant(client, item["join_code"], f"Player {index}")
@@ -131,8 +147,6 @@ def test_participant_sessions_are_isolated_between_teams(client):
 
 
 def test_health_endpoint(client):
-    from app.db import connect
-
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "db": "ok"}
@@ -143,3 +157,124 @@ def test_health_endpoint(client):
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     finally:
         connection.close()
+
+
+def test_admin_login_rate_limit_by_ip_and_username(client):
+    limiter = client.app.state.rate_limiter
+    limiter.configure(admin_ip_limit=2, admin_username_limit=10, join_ip_limit=100)
+    for username in ("first-user", "second-user"):
+        response = client.post(
+            "/api/v1/admin/login",
+            headers=csrf_headers(client),
+            json={"username": username, "password": ADMIN_PASSWORD},
+        )
+        assert response.status_code == 401
+
+    limited_by_ip = client.post(
+        "/api/v1/admin/login",
+        headers=csrf_headers(client),
+        json={"username": "third-user", "password": ADMIN_PASSWORD},
+    )
+    assert limited_by_ip.status_code == 429
+    assert limited_by_ip.json()["error"]["code"] == "RATE_LIMITED"
+
+    limiter.configure(admin_ip_limit=10, admin_username_limit=2)
+    for port in (50101, 50102):
+        separate_ip = client.__class__(client.app, client=("198.51.100.10", port))
+        with separate_ip:
+            response = separate_ip.post(
+                "/api/v1/admin/login",
+                headers=csrf_headers(separate_ip),
+                json={"username": "shared-user", "password": ADMIN_PASSWORD},
+            )
+            assert response.status_code == 401
+
+    third_ip = client.__class__(client.app, client=("198.51.100.11", 50103))
+    with third_ip:
+        limited_by_username = third_ip.post(
+            "/api/v1/admin/login",
+            headers=csrf_headers(third_ip),
+            json={"username": "shared-user", "password": ADMIN_PASSWORD},
+        )
+    assert limited_by_username.status_code == 429
+    assert limited_by_username.json()["error"]["code"] == "RATE_LIMITED"
+
+
+def test_join_rate_limit_by_ip(client):
+    client.app.state.rate_limiter.configure(join_ip_limit=2)
+    headers = csrf_headers(client)
+    for _ in range(2):
+        response = client.post(
+            "/api/v1/auth/join",
+            headers=headers,
+            json={"join_code": "ABCD-EFGH", "display_name": "Asha"},
+        )
+        assert response.status_code == 401
+
+    limited = client.post(
+        "/api/v1/auth/join",
+        headers=headers,
+        json={"join_code": "ABCD-EFGH", "display_name": "Asha"},
+    )
+    assert limited.status_code == 429
+    assert limited.json()["error"]["code"] == "RATE_LIMITED"
+
+
+def test_participant_request_updates_last_seen_at(client):
+    setup_admin(client)
+    team = create_team(client, "Alpha")
+    participant = team["join_codes"][0]
+    assert join_participant(client, participant["join_code"], "Asha").status_code == 200
+
+    connection = connect(client.app.state.database_path)
+    try:
+        old_timestamp = "2000-01-01T00:00:00Z"
+        connection.execute(
+            "UPDATE sessions SET last_seen_at = ? WHERE participant_id = ?",
+            (old_timestamp, participant["participant_id"]),
+        )
+    finally:
+        connection.close()
+
+    assert client.get("/api/v1/me/state").status_code == 200
+    connection = connect(client.app.state.database_path)
+    try:
+        updated = connection.execute(
+            "SELECT last_seen_at FROM sessions WHERE participant_id = ?",
+            (participant["participant_id"],),
+        ).fetchone()["last_seen_at"]
+        assert updated != old_timestamp
+        assert updated > old_timestamp
+    finally:
+        connection.close()
+
+
+def test_session_lifetime_is_configurable_and_session_token_uses_hmac(monkeypatch, tmp_path):
+    monkeypatch.setenv("SESSION_TTL_SECONDS", "900")
+    app = create_app(
+        tmp_path / "configured.sqlite3",
+        secret_key=TEST_SECRET_KEY,
+    )
+    with TestClient(app) as configured_client:
+        setup_response = configured_client.post(
+            "/api/v1/admin/setup",
+            headers=csrf_headers(configured_client),
+            json={"username": "organiser", "password": ADMIN_PASSWORD},
+        )
+        assert setup_response.status_code == 200
+        assert any(
+            "qrheist_admin=" in item and "max-age=900" in item.lower()
+            for item in setup_response.headers.get_list("set-cookie")
+        )
+
+        connection = connect(app.state.database_path)
+        try:
+            stored_hash = connection.execute(
+                "SELECT token_hash FROM sessions WHERE role = 'admin'"
+            ).fetchone()["token_hash"]
+            assert stored_hash == token_hash(
+                configured_client.cookies["qrheist_admin"],
+                TEST_SECRET_KEY,
+            )
+        finally:
+            connection.close()

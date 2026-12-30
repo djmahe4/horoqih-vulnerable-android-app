@@ -3,10 +3,12 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 
+TEST_SECRET_KEY = "test-only-secret-key-with-at-least-32-bytes"
+
 
 @pytest.fixture
 def client(tmp_path):
-    app = create_app(tmp_path / "test.sqlite3")
+    app = create_app(tmp_path / "test.sqlite3", secret_key=TEST_SECRET_KEY)
     with TestClient(app) as test_client:
         yield test_client
 

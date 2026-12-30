@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     device_reg_id TEXT,
     csrf_hash TEXT NOT NULL,
     created_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
     revoked_at TEXT,
     CHECK (
