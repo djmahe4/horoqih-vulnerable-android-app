@@ -120,7 +120,6 @@ def create_qr_router(
         request: Request,
         connection: Annotated[sqlite3.Connection, Depends(get_db_dependency)],
         admin: Annotated[sqlite3.Row, Depends(admin_dependency)],
-        _: Annotated[None, Depends(csrf_dependency)],
     ):
         try:
             return request.app.state.gate_service.override(
