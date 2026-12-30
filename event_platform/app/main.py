@@ -29,6 +29,8 @@ from .security import (
     token_hash,
     verify_password,
 )
+from .services.gates import DeviceSelector, GateClock, GateService
+from .services.stations import seed_database_stations
 
 logger = logging.getLogger(__name__)
 
@@ -272,6 +274,8 @@ def create_app(
     secret_key: str | None = None,
     session_ttl_seconds: int | None = None,
     rate_limiter: SlidingWindowRateLimiter | None = None,
+    gate_clock: GateClock | None = None,
+    gate_device_selector: DeviceSelector | None = None,
 ) -> FastAPI:
     selected_database = Path(database) if database else database_path()
     selected_secret_key = secret_key if secret_key is not None else configured_secret_key()
@@ -286,6 +290,7 @@ def create_app(
         if len(application.state.secret_key.encode("utf-8")) < 32:
             raise RuntimeError("SECRET_KEY must be configured with at least 32 bytes.")
         initialize_database(application.state.database_path)
+        seed_database_stations(application.state.database_path)
         yield
 
     app = FastAPI(title="QR Heist x Tech Rush API", version="1.0.0", lifespan=lifespan)
@@ -293,6 +298,7 @@ def create_app(
     app.state.secret_key = selected_secret_key
     app.state.session_ttl = timedelta(seconds=selected_session_ttl_seconds)
     app.state.rate_limiter = rate_limiter or SlidingWindowRateLimiter()
+    app.state.gate_service = GateService(clock=gate_clock, device_selector=gate_device_selector)
 
     @app.exception_handler(APIError)
     async def api_error_handler(_: Request, exc: APIError):
@@ -661,6 +667,17 @@ def create_app(
             "stations": [],
         }
 
+    from .routes.qr import create_qr_router
+
+    app.include_router(
+        create_qr_router(
+            get_db_dependency=get_db,
+            participant_dependency=participant_dependency,
+            admin_dependency=admin_dependency,
+            csrf_dependency=csrf_dependency,
+            make_api_error=api_error,
+        )
+    )
     return app
 
 
