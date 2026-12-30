@@ -99,6 +99,70 @@ CREATE TABLE IF NOT EXISTS gate_scan_attempts (
 );
 CREATE INDEX IF NOT EXISTS idx_gate_scan_attempts_gate ON gate_scan_attempts(gate_id, evaluated_at);
 
+CREATE TABLE IF NOT EXISTS tech_rush_waves (
+    wave_id TEXT PRIMARY KEY,
+    question_id TEXT NOT NULL,
+    audience TEXT NOT NULL CHECK (audience IN ('selected_participant', 'whole_team')),
+    status TEXT NOT NULL CHECK (status IN ('DRAFT', 'OPEN', 'CLOSED', 'REVEALED')),
+    window_seconds INTEGER NOT NULL CHECK (window_seconds BETWEEN 1 AND 3600),
+    created_by TEXT REFERENCES admins(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    opened_at TEXT,
+    closes_at TEXT,
+    revealed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tech_rush_waves_status ON tech_rush_waves(status, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_open_tech_rush_wave
+    ON tech_rush_waves(status) WHERE status = 'OPEN';
+
+CREATE TABLE IF NOT EXISTS wave_assignments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    wave_id TEXT NOT NULL REFERENCES tech_rush_waves(wave_id) ON DELETE CASCADE,
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    participant_id TEXT NOT NULL REFERENCES participants(id),
+    assignment_index INTEGER NOT NULL DEFAULT 0,
+    is_current INTEGER NOT NULL DEFAULT 1 CHECK (is_current IN (0, 1)),
+    assigned_at TEXT NOT NULL,
+    UNIQUE(wave_id, team_id, assignment_index)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_current_wave_assignment
+    ON wave_assignments(wave_id, team_id) WHERE is_current = 1;
+CREATE INDEX IF NOT EXISTS idx_wave_assignments_team ON wave_assignments(team_id, wave_id);
+
+CREATE TABLE IF NOT EXISTS submissions (
+    id TEXT PRIMARY KEY,
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    participant_id TEXT NOT NULL REFERENCES participants(id),
+    source_type TEXT NOT NULL CHECK (source_type IN ('WAVE', 'STATION')),
+    source_id TEXT NOT NULL,
+    answer TEXT NOT NULL CHECK (answer IN ('A', 'B', 'C', 'D')),
+    is_correct INTEGER NOT NULL CHECK (is_correct IN (0, 1)),
+    idempotency_key TEXT NOT NULL UNIQUE,
+    submitted_at TEXT NOT NULL,
+    UNIQUE(team_id, source_type, source_id)
+);
+CREATE INDEX IF NOT EXISTS idx_submissions_source ON submissions(source_type, source_id);
+
+CREATE TABLE IF NOT EXISTS first_blood_awards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_type TEXT NOT NULL CHECK (source_type IN ('WAVE', 'STATION')),
+    source_id TEXT NOT NULL,
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    awarded_at TEXT NOT NULL,
+    UNIQUE(source_type, source_id)
+);
+
+CREATE TABLE IF NOT EXISTS score_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    delta INTEGER NOT NULL,
+    reason TEXT NOT NULL CHECK (reason IN ('BASE', 'FAST_ANSWER_BONUS', 'FIRST_BLOOD_BONUS', 'ADMIN_ADJUST')),
+    source_type TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_score_ledger_team ON score_ledger(team_id, id);
+
 CREATE TABLE IF NOT EXISTS preauth_csrf (
     token_hash TEXT PRIMARY KEY,
     expires_at TEXT NOT NULL
@@ -123,6 +187,18 @@ CREATE TRIGGER IF NOT EXISTS audit_events_no_delete
 BEFORE DELETE ON audit_events
 BEGIN
     SELECT RAISE(ABORT, 'audit_events are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS score_ledger_no_update
+BEFORE UPDATE ON score_ledger
+BEGIN
+    SELECT RAISE(ABORT, 'score_ledger is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS score_ledger_no_delete
+BEFORE DELETE ON score_ledger
+BEGIN
+    SELECT RAISE(ABORT, 'score_ledger is immutable');
 END;
 
 INSERT OR IGNORE INTO event_settings(key, value) VALUES

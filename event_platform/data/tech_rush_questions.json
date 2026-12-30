@@ -1,0 +1,174 @@
+[
+  {
+    "id": "layers-01",
+    "topic": "Blockchain Layers",
+    "prompt": "Which statement best describes Layer 0, Layer 1, and Layer 2?",
+    "options": {
+      "A": "L0 supports blockchain networks, L1 is a base chain, and L2 scales by building on an L1.",
+      "B": "L0 is an execution environment, L1 is a bridge, and L2 is the wallet interface.",
+      "C": "L0 is the consensus protocol, L1 is an RPC service, and L2 is the application index.",
+      "D": "L0 is the dApp layer, L1 is the transaction relay, and L2 is the validator set."
+    },
+    "correct_option": "A",
+    "base_points": 100,
+    "explanation": "Layer 0 describes foundational network or interoperability infrastructure, Layer 1 is a base blockchain, and Layer 2 systems build on a Layer 1 to improve capacity or cost.",
+    "station_code": "STN-01"
+  },
+  {
+    "id": "layers-02",
+    "topic": "Blockchain Layers",
+    "prompt": "A wallet signs a request, a dApp creates it, and an RPC sends it to a chain. What runs the application's on-chain rules?",
+    "options": {
+      "A": "The RPC endpoint",
+      "B": "The smart contract",
+      "C": "The wallet's signing interface",
+      "D": "The dApp's client-side transaction builder"
+    },
+    "correct_option": "B",
+    "base_points": 100,
+    "explanation": "A smart contract contains on-chain application rules. Wallets manage keys and sign, dApps provide the client experience, and RPC endpoints relay requests to blockchain nodes. Execution applies contract instructions; consensus agrees on accepted state, which the ledger records."
+  },
+  {
+    "id": "layers-03",
+    "topic": "Blockchain Layers",
+    "prompt": "In a simulated Ethereum exercise, what does a Solidity function marked `view` normally indicate?",
+    "options": {
+      "A": "It submits a state-changing transaction without requiring gas.",
+      "B": "It restricts the function to calls from the contract owner.",
+      "C": "It reads contract state without changing blockchain state.",
+      "D": "It executes only after a validator confirms a transaction."
+    },
+    "correct_option": "C",
+    "base_points": 100,
+    "explanation": "A Solidity `view` function reads state without modifying it. Simulated exercises do not require real keys, funds, or network transactions."
+  },
+  {
+    "id": "layers-04",
+    "topic": "Blockchain Layers",
+    "prompt": "What is the key property of an Algorand atomic transaction group?",
+    "options": {
+      "A": "Each transaction is finalized separately before the next is evaluated.",
+      "B": "The group allows transactions to skip signature validation.",
+      "C": "All group transactions are processed by a single smart contract.",
+      "D": "Transactions in the group all succeed together or the group fails."
+    },
+    "correct_option": "D",
+    "base_points": 100,
+    "explanation": "Atomic groups provide all-or-nothing behavior for the grouped transactions, so a partially completed group is not applied."
+  },
+  {
+    "id": "cyber-01",
+    "topic": "Cybersecurity",
+    "prompt": "Why should a server check permissions using the signed-in session instead of trusting a user ID in a request?",
+    "options": {
+      "A": "A client can alter a submitted user ID and request another user's data.",
+      "B": "The server-validated session establishes identity independently of client input.",
+      "C": "The browser cannot reliably retain a user ID between page loads.",
+      "D": "Session checks automatically encrypt database records at rest."
+    },
+    "correct_option": "B",
+    "base_points": 100,
+    "explanation": "Identity and authorization must come from the server-validated session. Client-supplied identifiers are input, not proof of permission.",
+    "station_code": "STN-02"
+  },
+  {
+    "id": "cyber-02",
+    "topic": "Cybersecurity",
+    "prompt": "What is a good way to store a user's password?",
+    "options": {
+      "A": "Use a fast unsalted hash so repeated passwords have identical digests.",
+      "B": "Encrypt passwords with a key bundled in the server application.",
+      "C": "Store a salted, slow password hash.",
+      "D": "Store reversible ciphertext alongside the user's profile."
+    },
+    "correct_option": "C",
+    "base_points": 100,
+    "explanation": "A unique salt and a slow password-hashing function make stolen password databases harder to attack. Passwords should not be logged or stored in plaintext."
+  },
+  {
+    "id": "iot-01",
+    "topic": "IoT and AIoT",
+    "prompt": "What is one practical benefit of checking an IoT sensor's readings before acting on them?",
+    "options": {
+      "A": "It estimates sensor calibration drift without a known reference measurement.",
+      "B": "It calibrates sensor hardware whenever a sample falls outside its range.",
+      "C": "It compresses every reading without losing precision or metadata.",
+      "D": "It prevents stale or out-of-range readings from triggering control actions."
+    },
+    "correct_option": "D",
+    "base_points": 100,
+    "explanation": "Validation helps detect stale, missing, or out-of-range readings so downstream systems can respond safely.",
+    "station_code": "STN-03"
+  },
+  {
+    "id": "iot-02",
+    "topic": "IoT and AIoT",
+    "prompt": "A soil-moisture controller must keep irrigation safe when Wi-Fi drops. Which AIoT design best balances latency and availability?",
+    "options": {
+      "A": "Run a lightweight edge decision locally with a safe fallback; use cloud analysis for heavier, non-urgent models.",
+      "B": "Send every sensor sample to the cloud and wait for a response before controlling the pump.",
+      "C": "Disable local rules and continue the last cloud command until connectivity returns.",
+      "D": "Use edge inference for every task and remove monitoring of model confidence."
+    },
+    "correct_option": "A",
+    "base_points": 100,
+    "explanation": "Edge inference can keep time-sensitive control responsive during a network outage, while a local safe fallback protects the system. Cloud processing can still support heavier analysis when connectivity is available."
+  },
+  {
+    "id": "observability-01",
+    "topic": "Grafana and Observability",
+    "prompt": "What is Grafana primarily used for in a typical observability setup?",
+    "options": {
+      "A": "Collecting and storing raw application logs from every host.",
+      "B": "Executing Solidity bytecode and validating blockchain blocks.",
+      "C": "Visualizing metrics and other signals queried from data sources.",
+      "D": "Forwarding RPC requests to blockchain nodes and signing transactions."
+    },
+    "correct_option": "C",
+    "base_points": 100,
+    "explanation": "Grafana is an observability and visualization tool. It is not a blockchain layer, wallet, RPC endpoint, or smart-contract execution engine."
+  },
+  {
+    "id": "observability-02",
+    "topic": "Grafana and Observability",
+    "prompt": "A dashboard shows p95 latency and the HTTP 5xx rate rising together after a release. What is the best first interpretation?",
+    "options": {
+      "A": "Traffic probably fell, so the service is responding faster to fewer requests.",
+      "B": "The latency rise is expected because the dashboard is sampling more frequently.",
+      "C": "The error spike is likely unrelated because latency and errors are separate signals.",
+      "D": "The release may have degraded service; correlate the time series with deploys and traces."
+    },
+    "correct_option": "D",
+    "base_points": 100,
+    "explanation": "A simultaneous increase in tail latency and server errors can indicate a release-related regression. Correlate metrics with deployment timing, traffic, and traces before deciding on mitigation."
+  },
+  {
+    "id": "renewables-01",
+    "topic": "Renewables and SDGs",
+    "prompt": "A solar microgrid powers a smart-irrigation pump during a cloudy afternoon. Which design trade-off is most relevant?",
+    "options": {
+      "A": "Schedule flexible pumping near solar generation and size storage against irrigation needs and cloudy periods.",
+      "B": "Run the pump only at peak demand and rely on the inverter to create additional stored energy.",
+      "C": "Oversize the PV array and ignore battery losses, seasonal output, and water-storage capacity.",
+      "D": "Keep the pump continuously on so the microgrid's electrical load remains constant."
+    },
+    "correct_option": "A",
+    "base_points": 100,
+    "explanation": "Scheduling flexible pumping during high solar output reduces storage requirements; battery capacity, weather variability, water storage, and irrigation timing still determine reliability.",
+    "station_code": "STN-04"
+  },
+  {
+    "id": "renewables-02",
+    "topic": "Renewables and SDGs",
+    "prompt": "Which UN Sustainable Development Goal focuses on affordable and clean energy?",
+    "options": {
+      "A": "SDG 12, responsible consumption and production",
+      "B": "SDG 7, affordable and clean energy",
+      "C": "SDG 9, industry, innovation, and infrastructure",
+      "D": "SDG 13, climate action"
+    },
+    "correct_option": "B",
+    "base_points": 100,
+    "explanation": "SDG 7 aims to ensure access to affordable, reliable, sustainable, and modern energy for all."
+  }
+]
