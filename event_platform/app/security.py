@@ -59,6 +59,7 @@ class SlidingWindowRateLimiter:
         admin_username_limit: int = 10,
         join_ip_limit: int = 15,
         gate_scan_limit: int = 30,
+        participant_submission_limit: int = 30,
         max_buckets: int = 4096,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -74,6 +75,7 @@ class SlidingWindowRateLimiter:
             admin_username_limit=admin_username_limit,
             join_ip_limit=join_ip_limit,
             gate_scan_limit=gate_scan_limit,
+            participant_submission_limit=participant_submission_limit,
         )
 
     def configure(
@@ -84,6 +86,7 @@ class SlidingWindowRateLimiter:
         admin_username_limit: int | None = None,
         join_ip_limit: int | None = None,
         gate_scan_limit: int | None = None,
+        participant_submission_limit: int | None = None,
     ) -> None:
         values = {
             "window_seconds": window_seconds,
@@ -91,6 +94,7 @@ class SlidingWindowRateLimiter:
             "admin_username_limit": admin_username_limit,
             "join_ip_limit": join_ip_limit,
             "gate_scan_limit": gate_scan_limit,
+            "participant_submission_limit": participant_submission_limit,
         }
         for name, value in values.items():
             if value is not None and value <= 0:
@@ -106,6 +110,8 @@ class SlidingWindowRateLimiter:
                 self.join_ip_limit = join_ip_limit
             if gate_scan_limit is not None:
                 self.gate_scan_limit = gate_scan_limit
+            if participant_submission_limit is not None:
+                self.participant_submission_limit = participant_submission_limit
             self._attempts.clear()
 
     def reset(self) -> None:
@@ -164,3 +170,12 @@ class SlidingWindowRateLimiter:
     def allow_gate_scan(self, session_key: str) -> bool:
         with self._lock:
             return self._allow("gate_scan_session", session_key, self.gate_scan_limit, self._clock())
+
+    def allow_participant_submission(self, session_key: str) -> bool:
+        with self._lock:
+            return self._allow(
+                "participant_submission_session",
+                session_key,
+                self.participant_submission_limit,
+                self._clock(),
+            )

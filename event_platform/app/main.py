@@ -2,6 +2,7 @@ import re
 import sqlite3
 import uuid
 import logging
+import random
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -30,7 +31,9 @@ from .security import (
     verify_password,
 )
 from .services.gates import DeviceSelector, GateClock, GateService
+from .services.scoring import ScoringRules
 from .services.stations import seed_database_stations
+from .services.waves import WaveClock, WaveService
 
 logger = logging.getLogger(__name__)
 
@@ -276,6 +279,9 @@ def create_app(
     rate_limiter: SlidingWindowRateLimiter | None = None,
     gate_clock: GateClock | None = None,
     gate_device_selector: DeviceSelector | None = None,
+    wave_clock: WaveClock | None = None,
+    wave_rng: random.Random | None = None,
+    scoring_rules: ScoringRules | None = None,
 ) -> FastAPI:
     selected_database = Path(database) if database else database_path()
     selected_secret_key = secret_key if secret_key is not None else configured_secret_key()
@@ -291,6 +297,7 @@ def create_app(
             raise RuntimeError("SECRET_KEY must be configured with at least 32 bytes.")
         initialize_database(application.state.database_path)
         seed_database_stations(application.state.database_path)
+        application.state.wave_service.load()
         yield
 
     app = FastAPI(title="QR Heist x Tech Rush API", version="1.0.0", lifespan=lifespan)
@@ -299,6 +306,11 @@ def create_app(
     app.state.session_ttl = timedelta(seconds=selected_session_ttl_seconds)
     app.state.rate_limiter = rate_limiter or SlidingWindowRateLimiter()
     app.state.gate_service = GateService(clock=gate_clock, device_selector=gate_device_selector)
+    app.state.wave_service = WaveService(
+        clock=wave_clock,
+        rng=wave_rng,
+        scoring_rules=scoring_rules,
+    )
 
     @app.exception_handler(APIError)
     async def api_error_handler(_: Request, exc: APIError):
@@ -620,54 +632,9 @@ def create_app(
         response.status_code = 204
         return response
 
-    @app.get("/api/v1/me/state")
-    def participant_state(
-        request: Request,
-        connection: Annotated[sqlite3.Connection, Depends(get_db)],
-        session: Annotated[sqlite3.Row, Depends(participant_dependency)],
-    ):
-        participant = connection.execute(
-            """
-            SELECT p.id, p.display_name, p.available, p.device_reg_id, t.id AS team_id,
-                   t.alias, t.live_points
-            FROM participants p JOIN teams t ON t.id = p.team_id
-            WHERE p.id = ? AND p.team_id = ? AND p.device_reg_id = ?
-            """,
-            (session["participant_id"], session["team_id"], session["device_reg_id"]),
-        ).fetchone()
-        if participant is None:
-            raise api_error(401, "UNAUTHORIZED", "Participant registration is no longer active.")
-        rank = connection.execute(
-            "SELECT COUNT(*) + 1 FROM teams WHERE live_points > ?",
-            (participant["live_points"],),
-        ).fetchone()[0]
-        settings = dict(connection.execute("SELECT key, value FROM event_settings").fetchall())
-        return {
-            "server_time": isoformat(utc_now()),
-            "event": {
-                "slug": settings["slug"],
-                "title": settings["title"],
-                "state": settings["state"],
-                "board_status": settings["board_status"],
-            },
-            "participant": {
-                "id": participant["id"],
-                "device_reg_id": participant["device_reg_id"],
-                "display_name": participant["display_name"],
-                "available": bool(participant["available"]),
-            },
-            "team": {
-                "id": participant["team_id"],
-                "alias": participant["alias"],
-                "live_points": participant["live_points"],
-                "rank": rank,
-                "ctf_status": "PENDING_JUDGING",
-            },
-            "active_wave": None,
-            "stations": [],
-        }
-
     from .routes.qr import create_qr_router
+    from .routes.scoreboard import create_scoreboard_router
+    from .routes.waves import create_waves_router
 
     app.include_router(
         create_qr_router(
@@ -678,6 +645,16 @@ def create_app(
             make_api_error=api_error,
         )
     )
+    app.include_router(
+        create_waves_router(
+            get_db_dependency=get_db,
+            participant_dependency=participant_dependency,
+            admin_dependency=admin_dependency,
+            csrf_dependency=csrf_dependency,
+            make_api_error=api_error,
+        )
+    )
+    app.include_router(create_scoreboard_router(get_db_dependency=get_db))
     return app
 
 
