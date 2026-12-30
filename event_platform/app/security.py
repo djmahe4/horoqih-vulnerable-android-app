@@ -2,9 +2,12 @@ import hashlib
 import hmac
 import secrets
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from threading import Lock
-from typing import Callable
+from typing import Callable, TypeAlias
+
+
+BucketKey: TypeAlias = tuple[str, str]
 
 
 def new_token() -> str:
@@ -55,11 +58,15 @@ class SlidingWindowRateLimiter:
         admin_ip_limit: int = 10,
         admin_username_limit: int = 10,
         join_ip_limit: int = 15,
+        max_buckets: int = 4096,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._clock = clock
         self._lock = Lock()
-        self._attempts: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+        if max_buckets <= 0:
+            raise ValueError("max_buckets must be greater than zero")
+        self.max_buckets = max_buckets
+        self._attempts: OrderedDict[BucketKey, deque[float]] = OrderedDict()
         self.configure(
             window_seconds=window_seconds,
             admin_ip_limit=admin_ip_limit,
@@ -99,17 +106,36 @@ class SlidingWindowRateLimiter:
         with self._lock:
             self._attempts.clear()
 
-    def _allow(self, category: str, key: str, limit: int, now: float) -> bool:
-        bucket_key = (category, key)
-        attempts = self._attempts[bucket_key]
-        cutoff = now - self.window_seconds
+    def _prune(self, bucket_key: BucketKey, cutoff: float) -> deque[float] | None:
+        attempts = self._attempts.get(bucket_key)
+        if attempts is None:
+            return None
         while attempts and attempts[0] <= cutoff:
             attempts.popleft()
         if not attempts:
-            self._attempts.pop(bucket_key, None)
-            attempts = self._attempts[bucket_key]
-        if len(attempts) >= limit:
+            del self._attempts[bucket_key]
+            return None
+        self._attempts.move_to_end(bucket_key)
+        return attempts
+
+    def _sweep_expired(self, cutoff: float) -> None:
+        for bucket_key in tuple(self._attempts):
+            self._prune(bucket_key, cutoff)
+
+    def _allow(self, category: str, key: str, limit: int, now: float) -> bool:
+        bucket_key = (category, key)
+        cutoff = now - self.window_seconds
+        attempts = self._prune(bucket_key, cutoff)
+        if attempts is not None and len(attempts) >= limit:
             return False
+        if attempts is None:
+            if len(self._attempts) >= self.max_buckets:
+                self._sweep_expired(cutoff)
+            if len(self._attempts) >= self.max_buckets:
+                self._attempts.popitem(last=False)
+            attempts = deque()
+            self._attempts[bucket_key] = attempts
+        self._attempts.move_to_end(bucket_key)
         attempts.append(now)
         return True
 

@@ -1,7 +1,7 @@
 from conftest import create_team, csrf_headers, join_participant, setup_admin
 from app.db import connect
 from app.main import create_app
-from app.security import token_hash
+from app.security import SlidingWindowRateLimiter, token_hash
 from fastapi.testclient import TestClient
 
 
@@ -278,3 +278,31 @@ def test_session_lifetime_is_configurable_and_session_token_uses_hmac(monkeypatc
             )
         finally:
             connection.close()
+
+
+def test_rate_limiter_prunes_expired_buckets_and_caps_bucket_count():
+    current_time = [0.0]
+    limiter = SlidingWindowRateLimiter(
+        window_seconds=10,
+        join_ip_limit=2,
+        max_buckets=2,
+        clock=lambda: current_time[0],
+    )
+
+    assert limiter.allow_join("192.0.2.1")
+    assert limiter.allow_join("192.0.2.2")
+    assert len(limiter._attempts) == 2
+
+    current_time[0] = 10.0
+    assert limiter.allow_join("192.0.2.3")
+    assert len(limiter._attempts) == 1
+    assert ("join_ip", "192.0.2.1") not in limiter._attempts
+    assert ("join_ip", "192.0.2.2") not in limiter._attempts
+
+    assert limiter.allow_join("192.0.2.4")
+    assert limiter.allow_join("192.0.2.5")
+    assert len(limiter._attempts) == limiter.max_buckets
+
+    assert limiter.allow_join("192.0.2.6")
+    assert len(limiter._attempts) == limiter.max_buckets
+    assert ("join_ip", "192.0.2.3") not in limiter._attempts
