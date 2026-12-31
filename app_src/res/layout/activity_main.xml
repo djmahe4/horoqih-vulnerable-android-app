@@ -4,6 +4,7 @@
     <LinearLayout android:gravity="center" android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_centerInParent="true">
         <TextView android:textSize="42.0sp" android:textStyle="bold" android:textColor="@color/yellow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="40.0dip" android:text="Horoqih" />
         <Button android:textSize="18.0sp" android:textStyle="bold" android:textColor="@color/black" android:id="@id/loginBtn" android:layout_width="fill_parent" android:layout_height="60.0dip" android:text="LOGIN" android:backgroundTint="@color/yellow" />
+        <Button android:textSize="15.0sp" android:textStyle="bold" android:textColor="@color/yellow" android:id="@+id/onlineModeBtn" android:layout_width="fill_parent" android:layout_height="52.0dip" android:layout_marginTop="16.0dip" android:text="ONLINE EVENT MODE" android:backgroundTint="#ff1a1a1a" />
     </LinearLayout>
     <LinearLayout android:gravity="center" android:orientation="vertical" android:layout_width="fill_parent" android:layout_height="wrap_content" android:layout_marginBottom="20.0dip" android:layout_alignParentBottom="true">
         <TextView android:textSize="14.0sp" android:textColor="#ffaaaaaa" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="4.0dip" android:text="Developed by Farish" />

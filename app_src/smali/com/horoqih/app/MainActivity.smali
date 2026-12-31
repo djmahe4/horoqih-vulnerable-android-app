@@ -81,6 +81,55 @@
     .line 12
     invoke-super {p0, p1}, Landroidx/appcompat/app/AppCompatActivity;->onCreate(Landroid/os/Bundle;)V
 
+    invoke-virtual {p0}, Lcom/horoqih/app/MainActivity;->getIntent()Landroid/content/Intent;
+
+    move-result-object p1
+
+    const-string v0, "EXTRA_STAY_OFFLINE"
+
+    const/4 v1, 0x0
+
+    invoke-virtual {p1, v0, v1}, Landroid/content/Intent;->getBooleanExtra(Ljava/lang/String;Z)Z
+
+    move-result p1
+
+    if-nez p1, :cond_stay_offline
+
+    const-string p1, "event_mode_prefs"
+
+    invoke-virtual {p0, p1, v1}, Lcom/horoqih/app/MainActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+
+    move-result-object p1
+
+    const-string v0, "mode"
+
+    const-string v1, "offline"
+
+    invoke-interface {p1, v0, v1}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object p1
+
+    const-string v0, "online"
+
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p1
+
+    if-eqz p1, :cond_stay_offline
+
+    new-instance p1, Landroid/content/Intent;
+
+    const-class v0, Lcom/horoqih/app/EventWebViewActivity;
+
+    invoke-direct {p1, p0, v0}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+
+    invoke-virtual {p0, p1}, Lcom/horoqih/app/MainActivity;->startActivity(Landroid/content/Intent;)V
+
+    invoke-virtual {p0}, Lcom/horoqih/app/MainActivity;->finish()V
+
+    return-void
+
+    :cond_stay_offline
     .line 13
     sget p1, Lcom/horoqih/app/R$layout;->activity_main:I
 
@@ -142,5 +191,34 @@
 
     invoke-virtual {p1, v0}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
 
+    invoke-virtual {p0}, Lcom/horoqih/app/MainActivity;->getResources()Landroid/content/res/Resources;
+
+    move-result-object p1
+
+    const-string v0, "onlineModeBtn"
+
+    const-string v1, "id"
+
+    invoke-virtual {p0}, Lcom/horoqih/app/MainActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {p1, v0, v1, v2}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+
+    move-result p1
+
+    invoke-virtual {p0, p1}, Lcom/horoqih/app/MainActivity;->findViewById(I)Landroid/view/View;
+
+    move-result-object p1
+
+    if-eqz p1, :cond_no_online_btn
+
+    new-instance v0, Lcom/horoqih/app/MainActivity$OnlineClickListener;
+
+    invoke-direct {v0, p0}, Lcom/horoqih/app/MainActivity$OnlineClickListener;-><init>(Lcom/horoqih/app/MainActivity;)V
+
+    invoke-virtual {p1, v0}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    :cond_no_online_btn
     return-void
 .end method

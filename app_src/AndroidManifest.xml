@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="34" android:compileSdkVersionCodename="14" package="com.horoqih.app" platformBuildVersionCode="34" platformBuildVersionName="14">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <permission android:name="com.horoqih.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature"/>
     <uses-permission android:name="com.horoqih.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
     <application android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:extractNativeLibs="false" android:icon="@mipmap/ic_launcher" android:label="Horoqih" android:name="com.horoqih.app.MyApp" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Theme.Horoqih" android:usesCleartextTraffic="true">
@@ -14,6 +17,7 @@
         <activity android:exported="true" android:name="com.horoqih.app.DashboardActivity"/>
         <activity android:exported="true" android:name="com.horoqih.app.ProductActivity"/>
         <activity android:exported="true" android:name="com.horoqih.app.ChangePasswordActivity"/>
+        <activity android:exported="false" android:name="com.horoqih.app.EventWebViewActivity" android:theme="@style/Theme.Horoqih"/>
         <provider android:authorities="com.horoqih.app.androidx-startup" android:exported="false" android:name="androidx.startup.InitializationProvider">
             <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" android:value="androidx.startup"/>
             <meta-data android:name="androidx.lifecycle.ProcessLifecycleInitializer" android:value="androidx.startup"/>
