@@ -39,6 +39,11 @@ station code. Participants scan or type the code through
 reassignments before fixing the third assignee. Admin gate overrides require a
 reason and append immutable audit entries.
 
+## Docs
+
+- [Event Runbook](docs/event-runbook.md) — organiser laptop setup, QR printing, APK signing, volunteer cheatsheet, post-event judging & export.
+- [Security Notes](docs/security-notes.md) — threat model, controls, and honest LAN limitations.
+
 ## Tests
 
 ```sh
