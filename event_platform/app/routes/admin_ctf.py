@@ -1,7 +1,7 @@
 import sqlite3
 from typing import Annotated, Callable
 
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from ..db import transaction
@@ -34,6 +34,25 @@ def create_admin_ctf_router(
     make_api_error: Callable,
 ) -> APIRouter:
     router = APIRouter()
+
+    @router.get("/api/v1/admin/overview")
+    def admin_overview(
+        request: Request,
+        connection: Annotated[sqlite3.Connection, Depends(get_db_dependency)],
+        _: Annotated[sqlite3.Row, Depends(admin_dependency)],
+    ):
+        teams = [dict(r) for r in connection.execute("SELECT id, alias, slug, live_points FROM teams ORDER BY alias COLLATE NOCASE ASC").fetchall()]
+        participants = [dict(r) for r in connection.execute("SELECT id, team_id, slot_number, display_name, device_reg_id, available FROM participants ORDER BY team_id, slot_number").fetchall()]
+        gates = [dict(r) for r in connection.execute("SELECT id, team_id, station_code, status, redraw_count, cooldown_until, unlocked_at FROM team_station_gates ORDER BY team_id, station_code").fetchall()]
+        waves = [dict(r) for r in connection.execute("SELECT wave_id, question_id, audience, status, window_seconds, created_at, opened_at, closes_at, revealed_at FROM tech_rush_waves ORDER BY created_at DESC").fetchall()]
+        question_ids = sorted(request.app.state.wave_service.questions.keys())
+        return {
+            "teams": teams,
+            "participants": participants,
+            "gates": gates,
+            "waves": waves,
+            "question_ids": question_ids,
+        }
 
     @router.post("/api/v1/admin/ctf/judge-marks", dependencies=[Depends(csrf_dependency)])
     def record_judge_mark(

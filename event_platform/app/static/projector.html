@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Scoreboard — QR Heist x Tech Rush</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="projector">
+  <div class="proj-wrap">
+    <div class="proj-header">
+      <div>
+        <div class="proj-title">QR Heist x Tech Rush</div>
+        <div id="proj-wave" class="muted" style="margin-top:4px;">No active wave</div>
+      </div>
+      <span id="proj-status" class="badge warn proj-status">PROVISIONAL — CTF PENDING JUDGING</span>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Team</th>
+            <th>Stations</th>
+            <th>First Blood</th>
+            <th>Live</th>
+            <th>CTF</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody id="proj-rows"></tbody>
+      </table>
+    </div>
+  </div>
+  <script src="/static/projector.js"></script>
+</body>
+</html>

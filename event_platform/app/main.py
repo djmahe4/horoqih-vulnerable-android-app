@@ -10,7 +10,8 @@ from typing import Annotated, Any, AsyncIterator
 
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -673,6 +674,22 @@ def create_app(
         )
     )
     app.include_router(create_scoreboard_router(get_db_dependency=get_db))
+
+    static_dir = Path(__file__).resolve().parent / "static"
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def ui_participant():
+        return FileResponse(static_dir / "index.html")
+
+    @app.get("/admin", include_in_schema=False)
+    def ui_admin():
+        return FileResponse(static_dir / "admin.html")
+
+    @app.get("/projector", include_in_schema=False)
+    def ui_projector():
+        return FileResponse(static_dir / "projector.html")
+
     return app
 
 

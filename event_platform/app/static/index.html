@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>QR Heist x Tech Rush</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="topbar-title">QR Heist x Tech Rush</span>
+    <span id="conn-badge" class="badge">Offline</span>
+  </header>
+
+  <main class="container">
+    <div id="reconnect-banner" class="banner warn hidden">Reconnecting…</div>
+    <div id="global-banner" class="banner hidden"></div>
+
+    <!-- One-step Check-in -->
+    <section id="join-view" class="card">
+      <h2>Team Check-in</h2>
+      <p class="muted">Enter your one-time join code and display name.</p>
+      <label for="join-code">Join Code</label>
+      <input id="join-code" class="mono" placeholder="ABCD-EFGH" maxlength="9" autocomplete="off">
+      <label for="display-name">Display Name</label>
+      <input id="display-name" placeholder="Your name" maxlength="64" autocomplete="off">
+      <button id="join-btn" class="primary">Join Event</button>
+    </section>
+
+    <!-- Authenticated App Views -->
+    <div id="app-view" class="hidden">
+      <!-- Tab 1: Mission -->
+      <section id="tab-mission">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <h2 id="team-alias" style="margin:0;">—</h2>
+              <div id="participant-name" class="muted small"></div>
+            </div>
+            <span id="board-status-badge" class="badge warn">PROVISIONAL</span>
+          </div>
+          <div class="stat-grid">
+            <div class="stat">
+              <div id="stat-points" class="stat-val">0</div>
+              <div class="stat-lbl">Points</div>
+            </div>
+            <div class="stat">
+              <div id="stat-rank" class="stat-val">—</div>
+              <div class="stat-lbl">Rank</div>
+            </div>
+            <div class="stat">
+              <div id="stat-unlocked" class="stat-val">0/4</div>
+              <div class="stat-lbl">Stations</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="wave-card" class="card hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="margin:0;">Tech Rush Wave</h3>
+            <span id="wave-status" class="badge accent">OPEN</span>
+          </div>
+          <p id="wave-prompt" style="margin:10px 0;"></p>
+          <p id="wave-timer" class="muted small mono"></p>
+          <div id="wave-options"></div>
+          <div id="wave-feedback" class="banner hidden" style="margin-top:10px;"></div>
+        </div>
+
+        <div id="stations-mission-list"></div>
+
+        <div class="card">
+          <button id="logout-btn" class="danger">Sign Out</button>
+        </div>
+      </section>
+
+      <!-- Tab 2: Scan QR -->
+      <section id="tab-scan" class="hidden">
+        <div class="card">
+          <h2>Scan Station QR</h2>
+          <p class="muted">Tap below to open camera, or enter the station code manually.</p>
+          <button id="camera-toggle-btn" class="primary">Open Camera</button>
+          <video id="qr-video" class="hidden" playsinline muted></video>
+          <p id="camera-note" class="muted small hidden"></p>
+        </div>
+
+        <div class="card">
+          <h3>Manual Station Code</h3>
+          <label for="station-code-input">Station Code</label>
+          <input id="station-code-input" class="mono" placeholder="STN-01" maxlength="16" autocomplete="off">
+          <button id="scan-submit-btn" class="primary">Unlock Station</button>
+          <div id="scan-result" class="banner hidden" style="margin-top:12px;"></div>
+          <p id="scan-cooldown" class="muted small mono hidden"></p>
+        </div>
+      </section>
+
+      <!-- Tab 3: Board -->
+      <section id="tab-board" class="hidden">
+        <div class="card">
+          <h3>Team Stations</h3>
+          <div id="board-stations"></div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="margin:0;">Standings</h3>
+            <span id="board-tab-status" class="badge warn">PROVISIONAL</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Team</th><th>Live</th><th>CTF</th><th>Total</th></tr>
+              </thead>
+              <tbody id="board-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <nav id="bottom-nav" class="bottom-nav hidden">
+    <button data-tab="mission" class="active">Mission</button>
+    <button data-tab="scan">Scan QR</button>
+    <button data-tab="board">Board</button>
+  </nav>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
