@@ -20,6 +20,25 @@
 
 
 # virtual methods
+.method public onPageStarted(Landroid/webkit/WebView;Ljava/lang/String;Landroid/graphics/Bitmap;)V
+    .locals 0
+
+    iget-object p1, p0, Lcom/horoqih/app/EventWebViewActivity$1;->this$0:Lcom/horoqih/app/EventWebViewActivity;
+
+    invoke-static {p1}, Lcom/horoqih/app/EventWebViewActivity;->access$100(Lcom/horoqih/app/EventWebViewActivity;)Landroid/view/View;
+
+    move-result-object p1
+
+    if-eqz p1, :cond_0
+
+    const/16 p2, 0x8
+
+    invoke-virtual {p1, p2}, Landroid/view/View;->setVisibility(I)V
+
+    :cond_0
+    return-void
+.end method
+
 .method public onReceivedError(Landroid/webkit/WebView;Landroid/webkit/WebResourceRequest;Landroid/webkit/WebResourceError;)V
     .locals 0
 

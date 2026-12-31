@@ -409,6 +409,27 @@
 
     invoke-virtual {p0}, Lcom/horoqih/app/EventWebViewActivity;->loadEventServer()V
 
+    const-string v0, "android.permission.CAMERA"
+
+    invoke-virtual {p0, v0}, Lcom/horoqih/app/EventWebViewActivity;->checkSelfPermission(Ljava/lang/String;)I
+
+    move-result v1
+
+    if-eqz v1, :cond_cam_ok
+
+    const/4 v1, 0x1
+
+    new-array v1, v1, [Ljava/lang/String;
+
+    const/4 v2, 0x0
+
+    aput-object v0, v1, v2
+
+    const/16 v0, 0x3e9
+
+    invoke-virtual {p0, v1, v0}, Lcom/horoqih/app/EventWebViewActivity;->requestPermissions([Ljava/lang/String;I)V
+
+    :cond_cam_ok
     return-void
 .end method
 

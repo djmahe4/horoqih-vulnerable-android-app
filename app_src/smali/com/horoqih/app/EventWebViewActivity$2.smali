@@ -65,9 +65,15 @@
 
     if-nez v0, :cond_0
 
-    invoke-virtual {p1}, Landroid/webkit/PermissionRequest;->getResources()[Ljava/lang/String;
+    const/4 v0, 0x1
 
-    move-result-object v0
+    new-array v0, v0, [Ljava/lang/String;
+
+    const/4 v1, 0x0
+
+    const-string v2, "android.webkit.resource.VIDEO_CAPTURE"
+
+    aput-object v2, v0, v1
 
     invoke-virtual {p1, v0}, Landroid/webkit/PermissionRequest;->grant([Ljava/lang/String;)V
 
