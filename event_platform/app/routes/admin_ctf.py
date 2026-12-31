@@ -56,16 +56,18 @@ def create_admin_ctf_router(
             raise make_api_error(422, "VALIDATION_ERROR", str(exc))
         except LookupError as exc:
             raise make_api_error(404, "TEAM_NOT_FOUND", str(exc))
+        except sqlite3.IntegrityError as exc:
+            raise make_api_error(409, "INTEGRITY_ERROR", f"Database constraint failed: {exc}")
         return {"judge_mark": result}
 
     @router.post("/api/v1/admin/ctf/judge-marks/import", dependencies=[Depends(csrf_dependency)])
-    async def import_judge_marks(
+    def import_judge_marks(
         file: Annotated[UploadFile, File(...)],
         connection: Annotated[sqlite3.Connection, Depends(get_db_dependency)],
         admin: Annotated[sqlite3.Row, Depends(admin_dependency)],
     ):
         max_csv_bytes = 512 * 1024
-        raw_bytes = await file.read(max_csv_bytes + 1)
+        raw_bytes = file.file.read(max_csv_bytes + 1)
         if len(raw_bytes) > max_csv_bytes:
             raise make_api_error(413, "PAYLOAD_TOO_LARGE", "CSV file exceeds the 512 KB limit.")
         try:
@@ -82,6 +84,8 @@ def create_admin_ctf_router(
             raise make_api_error(422, "VALIDATION_ERROR", str(exc))
         except LookupError as exc:
             raise make_api_error(404, "TEAM_NOT_FOUND", str(exc))
+        except sqlite3.IntegrityError as exc:
+            raise make_api_error(409, "INTEGRITY_ERROR", f"Database constraint failed: {exc}")
         return {"imported_count": len(imported), "judge_marks": imported}
 
     @router.post("/api/v1/admin/event/finalise", dependencies=[Depends(csrf_dependency)])

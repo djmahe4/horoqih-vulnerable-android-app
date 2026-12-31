@@ -166,6 +166,10 @@ def is_station_unlocked(connection: sqlite3.Connection, team_id: str, category: 
     return row is not None and row["status"] == "UNLOCKED"
 
 
+class IdempotencyConflictError(ValueError):
+    """Raised when an idempotency key is reused with a different payload."""
+
+
 def record_ctf_submission(
     connection: sqlite3.Connection,
     *,
@@ -176,10 +180,12 @@ def record_ctf_submission(
     idempotency_key: str,
 ) -> dict[str, Any]:
     existing = connection.execute(
-        "SELECT * FROM ctf_submissions WHERE idempotency_key = ?",
-        (idempotency_key,),
+        "SELECT * FROM ctf_submissions WHERE team_id = ? AND idempotency_key = ?",
+        (team_id, idempotency_key),
     ).fetchone()
     if existing:
+        if existing["category"] != category or existing["flag_or_note"] != flag_or_note:
+            raise IdempotencyConflictError("Idempotency key already used with a different submission.")
         return {
             "submission_id": existing["id"],
             "category": existing["category"],
@@ -190,14 +196,29 @@ def record_ctf_submission(
 
     submission_id = f"csub_{uuid.uuid4().hex[:12]}"
     submitted_at = utc_now_iso()
-    connection.execute(
-        """
-        INSERT INTO ctf_submissions(
-            id, team_id, participant_id, category, flag_or_note, idempotency_key, status, submitted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'RECORDED_PENDING_JUDGING', ?)
-        """,
-        (submission_id, team_id, participant_id, category, flag_or_note, idempotency_key, submitted_at),
-    )
+    try:
+        connection.execute(
+            """
+            INSERT INTO ctf_submissions(
+                id, team_id, participant_id, category, flag_or_note, idempotency_key, status, submitted_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'RECORDED_PENDING_JUDGING', ?)
+            """,
+            (submission_id, team_id, participant_id, category, flag_or_note, idempotency_key, submitted_at),
+        )
+    except sqlite3.IntegrityError:
+        existing = connection.execute(
+            "SELECT * FROM ctf_submissions WHERE team_id = ? AND idempotency_key = ?",
+            (team_id, idempotency_key),
+        ).fetchone()
+        if existing and existing["category"] == category and existing["flag_or_note"] == flag_or_note:
+            return {
+                "submission_id": existing["id"],
+                "category": existing["category"],
+                "status": existing["status"],
+                "submitted_at": existing["submitted_at"],
+                "idempotent_replay": True,
+            }
+        raise IdempotencyConflictError("Idempotency key already used with a different submission.")
     return {
         "submission_id": submission_id,
         "category": category,

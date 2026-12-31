@@ -13,8 +13,14 @@ def create_scoreboard_router(*, get_db_dependency: Callable) -> APIRouter:
         connection: Annotated[sqlite3.Connection, Depends(get_db_dependency)],
     ):
         settings = dict(connection.execute("SELECT key, value FROM event_settings").fetchall())
+        board_status = settings.get("board_status", "PROVISIONAL")
+        order_by = (
+            "(t.live_points + COALESCE((SELECT SUM(m.marks) FROM ctf_judge_marks m WHERE m.team_id = t.id), 0)) DESC, t.alias COLLATE NOCASE ASC"
+            if board_status == "FINAL"
+            else "t.live_points DESC, t.alias COLLATE NOCASE ASC"
+        )
         standings = connection.execute(
-            """
+            f"""
             SELECT t.id, t.alias, t.live_points,
                    COALESCE((SELECT SUM(m.marks) FROM ctf_judge_marks m WHERE m.team_id = t.id), 0) AS ctf_marks,
                    (SELECT COUNT(*) FROM ctf_judge_marks m WHERE m.team_id = t.id) AS ctf_graded_count,
@@ -22,8 +28,7 @@ def create_scoreboard_router(*, get_db_dependency: Callable) -> APIRouter:
                    (SELECT COUNT(*) FROM team_station_gates g
                     WHERE g.team_id = t.id AND g.status = 'UNLOCKED') AS stations_unlocked
             FROM teams t
-            ORDER BY (t.live_points + COALESCE((SELECT SUM(m.marks) FROM ctf_judge_marks m WHERE m.team_id = t.id), 0)) DESC,
-                     t.alias COLLATE NOCASE ASC
+            ORDER BY {order_by}
             """
         ).fetchall()
         active_wave = connection.execute(
@@ -43,7 +48,6 @@ def create_scoreboard_router(*, get_db_dependency: Callable) -> APIRouter:
                 "status": active_wave["status"],
                 "topic": question["topic"] if question else None,
             }
-        board_status = settings.get("board_status", "PROVISIONAL")
         return {
             "server_time": request.app.state.wave_service.now_iso(),
             "event_state": settings["state"],

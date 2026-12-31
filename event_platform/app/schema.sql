@@ -182,9 +182,10 @@ CREATE TABLE IF NOT EXISTS ctf_submissions (
     participant_id TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
     category TEXT NOT NULL CHECK (category IN ('web', 'pwn', 'stego', 'crypto')),
     flag_or_note TEXT NOT NULL,
-    idempotency_key TEXT NOT NULL UNIQUE,
+    idempotency_key TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'RECORDED_PENDING_JUDGING' CHECK (status = 'RECORDED_PENDING_JUDGING'),
-    submitted_at TEXT NOT NULL
+    submitted_at TEXT NOT NULL,
+    UNIQUE(team_id, idempotency_key)
 );
 CREATE INDEX IF NOT EXISTS idx_ctf_submissions_team_cat ON ctf_submissions(team_id, category);
 

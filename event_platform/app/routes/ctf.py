@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from ..services.challenges import (
     CATEGORIES,
     DEFAULT_CTF_BASE_DIR,
+    IdempotencyConflictError,
     is_station_unlocked,
     record_ctf_submission,
     resolve_participant_file,
@@ -106,13 +107,16 @@ def create_ctf_router(
         session_key = f"ctf:{participant['participant_id']}"
         if not limiter.allow_participant_submission(session_key):
             raise make_api_error(429, "RATE_LIMITED", "Too many submissions. Please wait before trying again.")
-        return record_ctf_submission(
-            connection,
-            team_id=participant["team_id"],
-            participant_id=participant["participant_id"],
-            category=category,
-            flag_or_note=body.flag_or_note,
-            idempotency_key=body.idempotency_key,
-        )
+        try:
+            return record_ctf_submission(
+                connection,
+                team_id=participant["team_id"],
+                participant_id=participant["participant_id"],
+                category=category,
+                flag_or_note=body.flag_or_note,
+                idempotency_key=body.idempotency_key,
+            )
+        except IdempotencyConflictError as exc:
+            raise make_api_error(409, "IDEMPOTENCY_CONFLICT", str(exc))
 
     return router
