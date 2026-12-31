@@ -32,6 +32,45 @@ def initialize_database(path: str | Path) -> None:
         if "last_seen_at" not in session_columns:
             connection.execute("ALTER TABLE sessions ADD COLUMN last_seen_at TEXT")
             connection.execute("UPDATE sessions SET last_seen_at = created_at WHERE last_seen_at IS NULL")
+
+        ledger_sql_row = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'score_ledger'"
+        ).fetchone()
+        if ledger_sql_row and "CTF_JUDGE_MARK" not in (ledger_sql_row["sql"] or ""):
+            connection.executescript(
+                """
+                PRAGMA foreign_keys = OFF;
+                BEGIN IMMEDIATE;
+                DROP TRIGGER IF EXISTS score_ledger_no_update;
+                DROP TRIGGER IF EXISTS score_ledger_no_delete;
+                CREATE TABLE score_ledger_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+                    delta INTEGER NOT NULL,
+                    reason TEXT NOT NULL CHECK (reason IN ('BASE', 'FAST_ANSWER_BONUS', 'FIRST_BLOOD_BONUS', 'ADMIN_ADJUST', 'CTF_JUDGE_MARK')),
+                    source_type TEXT NOT NULL,
+                    source_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                INSERT INTO score_ledger_new(id, team_id, delta, reason, source_type, source_id, created_at)
+                    SELECT id, team_id, delta, reason, source_type, source_id, created_at FROM score_ledger;
+                DROP TABLE score_ledger;
+                ALTER TABLE score_ledger_new RENAME TO score_ledger;
+                CREATE INDEX IF NOT EXISTS idx_score_ledger_team ON score_ledger(team_id, id);
+                CREATE TRIGGER IF NOT EXISTS score_ledger_no_update
+                BEFORE UPDATE ON score_ledger
+                BEGIN
+                    SELECT RAISE(ABORT, 'score_ledger is immutable');
+                END;
+                CREATE TRIGGER IF NOT EXISTS score_ledger_no_delete
+                BEFORE DELETE ON score_ledger
+                BEGIN
+                    SELECT RAISE(ABORT, 'score_ledger is immutable');
+                END;
+                COMMIT;
+                PRAGMA foreign_keys = ON;
+                """
+            )
     finally:
         connection.close()
 

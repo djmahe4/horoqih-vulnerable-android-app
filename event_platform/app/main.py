@@ -632,6 +632,8 @@ def create_app(
         response.status_code = 204
         return response
 
+    from .routes.admin_ctf import create_admin_ctf_router
+    from .routes.ctf import create_ctf_router
     from .routes.qr import create_qr_router
     from .routes.scoreboard import create_scoreboard_router
     from .routes.waves import create_waves_router
@@ -649,6 +651,22 @@ def create_app(
         create_waves_router(
             get_db_dependency=get_db,
             participant_dependency=participant_dependency,
+            admin_dependency=admin_dependency,
+            csrf_dependency=csrf_dependency,
+            make_api_error=api_error,
+        )
+    )
+    app.include_router(
+        create_ctf_router(
+            get_db_dependency=get_db,
+            participant_dependency=participant_dependency,
+            csrf_dependency=csrf_dependency,
+            make_api_error=api_error,
+        )
+    )
+    app.include_router(
+        create_admin_ctf_router(
+            get_db_dependency=get_db,
             admin_dependency=admin_dependency,
             csrf_dependency=csrf_dependency,
             make_api_error=api_error,

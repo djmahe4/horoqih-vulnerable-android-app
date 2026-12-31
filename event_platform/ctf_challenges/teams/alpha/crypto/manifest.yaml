@@ -1,0 +1,8 @@
+id: alpha-crypto-01
+version: '1.0'
+category: crypto
+max_marks: 100
+review_status: approved
+artifacts:
+  cipher.txt: 65f310a87b486b2d8bed45abb9725787ab28a69023bab6dabbacbd6fbe94dd3e
+  README.md: 5bb59721d6c8b9ca08da36b7c9e62853096dbb630370d37507b468ec706e8539

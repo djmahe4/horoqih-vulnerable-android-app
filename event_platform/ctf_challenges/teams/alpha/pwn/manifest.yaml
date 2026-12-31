@@ -1,0 +1,8 @@
+id: alpha-pwn-01
+version: '1.0'
+category: pwn
+max_marks: 100
+review_status: approved
+artifacts:
+  check.asm: ff99956a747bac02558d88aa404cefc0010713254977879df6a5c48473ced581
+  README.md: 73f9449dc2df9a6169967d2689c37255fe0c77f97d0b4df8a3f3ef7e28aa00f6

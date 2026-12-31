@@ -1,0 +1,8 @@
+id: beta-crypto-01
+version: '1.0'
+category: crypto
+max_marks: 100
+review_status: approved
+artifacts:
+  cipher.txt: c4271c48849cadfd40a2e70debb85bca1fde4950e4e55bcc1848d0d17cf6523b
+  README.md: 2506aba7424a99b67b0c27fbbe5a7e63ab75f156990f2411cb97935f87d95f93
