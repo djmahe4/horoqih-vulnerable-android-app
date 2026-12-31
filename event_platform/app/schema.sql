@@ -156,12 +156,59 @@ CREATE TABLE IF NOT EXISTS score_ledger (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
     delta INTEGER NOT NULL,
-    reason TEXT NOT NULL CHECK (reason IN ('BASE', 'FAST_ANSWER_BONUS', 'FIRST_BLOOD_BONUS', 'ADMIN_ADJUST')),
+    reason TEXT NOT NULL CHECK (reason IN ('BASE', 'FAST_ANSWER_BONUS', 'FIRST_BLOOD_BONUS', 'ADMIN_ADJUST', 'CTF_JUDGE_MARK')),
     source_type TEXT NOT NULL,
     source_id TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_score_ledger_team ON score_ledger(team_id, id);
+
+CREATE TABLE IF NOT EXISTS ctf_challenges (
+    id TEXT PRIMARY KEY,
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    category TEXT NOT NULL CHECK (category IN ('web', 'pwn', 'stego', 'crypto')),
+    version TEXT NOT NULL,
+    max_marks INTEGER NOT NULL CHECK (max_marks > 0),
+    review_status TEXT NOT NULL,
+    manifest_path TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(team_id, category)
+);
+CREATE INDEX IF NOT EXISTS idx_ctf_challenges_team ON ctf_challenges(team_id);
+
+CREATE TABLE IF NOT EXISTS ctf_submissions (
+    id TEXT PRIMARY KEY,
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    participant_id TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+    category TEXT NOT NULL CHECK (category IN ('web', 'pwn', 'stego', 'crypto')),
+    flag_or_note TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'RECORDED_PENDING_JUDGING' CHECK (status = 'RECORDED_PENDING_JUDGING'),
+    submitted_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ctf_submissions_team_cat ON ctf_submissions(team_id, category);
+
+CREATE TABLE IF NOT EXISTS ctf_judge_marks (
+    id TEXT PRIMARY KEY,
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    category TEXT NOT NULL CHECK (category IN ('web', 'pwn', 'stego', 'crypto')),
+    marks INTEGER NOT NULL CHECK (marks >= 0),
+    max_marks INTEGER NOT NULL CHECK (max_marks > 0),
+    judge_notes TEXT NOT NULL DEFAULT '',
+    judge_admin_id TEXT REFERENCES admins(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    CHECK (marks <= max_marks),
+    UNIQUE(team_id, category)
+);
+CREATE INDEX IF NOT EXISTS idx_ctf_judge_marks_team ON ctf_judge_marks(team_id);
+
+CREATE TABLE IF NOT EXISTS event_snapshots (
+    id TEXT PRIMARY KEY,
+    snapshot_type TEXT NOT NULL CHECK (snapshot_type IN ('PROVISIONAL', 'FINAL')),
+    payload_json TEXT NOT NULL,
+    created_by TEXT REFERENCES admins(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS preauth_csrf (
     token_hash TEXT PRIMARY KEY,

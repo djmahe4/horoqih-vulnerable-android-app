@@ -1,0 +1,8 @@
+id: beta-pwn-01
+version: '1.0'
+category: pwn
+max_marks: 100
+review_status: approved
+artifacts:
+  check.asm: ee314c39eb620c5d3574e736f0dc4ef483466e2e16a354754f990f169e7264d6
+  README.md: 443246501a3482e498758cefa1c7873b2835b0bd06a4155baf2515f4771f61b4

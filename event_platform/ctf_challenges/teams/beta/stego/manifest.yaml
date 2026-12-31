@@ -1,0 +1,8 @@
+id: beta-stego-01
+version: '1.0'
+category: stego
+max_marks: 100
+review_status: approved
+artifacts:
+  carrier.png: 873275c5df412d91fd16acae4393fd17b1e5d7571fa8c2e1e046fb19b61da204
+  README.md: 3a4033cb3e88c7cb12fee22a96166e7282f11534462f3810ba400e8df601714b

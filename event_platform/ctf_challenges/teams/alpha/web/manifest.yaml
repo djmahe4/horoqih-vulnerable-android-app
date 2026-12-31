@@ -1,0 +1,8 @@
+id: alpha-web-01
+version: '1.0'
+category: web
+max_marks: 100
+review_status: draft_placeholder
+artifacts:
+  NEEDS_FLASK_SOURCE.md: a5bb789dd563b2a27c3ca73fbf8664b9fbe3ca845a58fbc53e71d70463f3d8d1
+  README.md: fade1edc4d17c45982998d533b6d78c4a2ef39756bcc07b1572676c22ab213d0

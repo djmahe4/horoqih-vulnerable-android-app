@@ -1,0 +1,8 @@
+id: alpha-stego-01
+version: '1.0'
+category: stego
+max_marks: 100
+review_status: approved
+artifacts:
+  carrier.png: 28f35719d0b14e8c02a576a6f3f7df9fb3ae0341846280b196c59214e58d58d9
+  README.md: 9943d880e44856debfe778a0e771af269c4823cc85e6be9c15d479b96f01717f
