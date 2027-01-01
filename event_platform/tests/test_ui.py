@@ -30,6 +30,38 @@ def test_ui_routes_serve_html_and_static_assets(tmp_path: Path):
             assert js.status_code == 200
             assert "innerHTML" not in js.text  # XSS safety check
 
+        manifest = client.get("/static/manifest.webmanifest")
+        assert manifest.status_code == 200
+        assert manifest.headers["content-type"].startswith("application/manifest+json")
+        manifest_data = manifest.json()
+        assert manifest_data["name"] == "QR Heist x Tech Rush"
+        assert manifest_data["display"] == "standalone"
+        assert manifest_data["background_color"] == "#0e0e0e"
+        assert manifest_data["theme_color"] == "#0e0e0e"
+        icon = client.get("/static/icon.svg")
+        assert icon.status_code == 200
+        assert "<svg" in icon.text
+        apple_icon = client.get("/static/apple-touch-icon.png")
+        assert apple_icon.status_code == 200
+        assert apple_icon.content.startswith(b"\x89PNG\r\n\x1a\n")
+        assert int.from_bytes(apple_icon.content[16:20], "big") == 180
+        assert int.from_bytes(apple_icon.content[20:24], "big") == 180
+
+        html = client.get("/")
+        assert 'apple-mobile-web-app-capable" content="yes"' in html.text
+        assert "viewport-fit=cover" in html.text
+        assert "manifest.webmanifest" in html.text
+        assert 'rel="apple-touch-icon" href="/static/apple-touch-icon.png"' in html.text
+        app_js = client.get("/static/app.js").text
+        assert "history.replaceState" in app_js
+        assert "extractStationCode" in app_js
+        assert "On iPhone, scan the station QR with your regular Camera app or type the code below." in app_js
+        css = client.get("/static/app.css").text
+        assert "env(safe-area-inset-top" in css
+        assert "env(safe-area-inset-bottom" in css
+        assert "font-size: 16px" in css
+        assert "touch-action: manipulation" in css
+
 
 def test_ctf_and_judge_dirs_unreachable_via_static(tmp_path: Path):
     app = create_app(tmp_path / "test.sqlite3", secret_key=TEST_SECRET_KEY)

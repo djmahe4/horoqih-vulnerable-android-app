@@ -7,6 +7,7 @@ cd event_platform
 # Generate a random 32+ byte SECRET_KEY (save it for the whole event)
 $env:SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
 $env:COOKIE_SECURE = "false"
+$env:PUBLIC_BASE_URL = "http://<LAN_IP>:8000"
 
 # Find your LAN IPv4 address
 ipconfig
@@ -22,6 +23,15 @@ Open:
 - Organiser Console: `http://<LAN_IP>:8000/admin`
 - Projector Board: `http://<LAN_IP>:8000/projector`
 - Participant UI: `http://<LAN_IP>:8000/`
+
+## iPhone Participant Guide
+
+1. Join the event using the participant URL in Safari and enter the organiser-issued join code and display name.
+2. For a full-screen app-like shortcut, use Safari's **Share** button → **Add to Home Screen**. This is optional; the event works directly in Safari.
+3. Scan station QRs with the regular iPhone Camera app. With `PUBLIC_BASE_URL` set to `http://<LAN_IP>:8000`, each printed QR opens Safari with the station code prefilled. Tap **Confirm Scan** after checking the code; it is never submitted automatically on page load. If the QR URL is unavailable, type the printed `STN-01`–`STN-04` code in the Scan QR tab.
+4. Use the Camera app to open the LAN URL over HTTP. iPhone Safari may block browser camera access over HTTP, so browser-based camera scanning is optional and not required.
+
+No iOS native app install, App Store listing, TestFlight invitation, or sideloading is needed; the participant experience is the responsive web app.
 
 ## 2. Optional Android Dual-Mode APK Build
 
