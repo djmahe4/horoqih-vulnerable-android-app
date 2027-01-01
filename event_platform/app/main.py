@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import (
     cookie_secure,
+    configured_public_base_url,
     configured_secret_key,
     configured_session_ttl_seconds,
     database_path,
@@ -285,6 +286,7 @@ def create_app(
     scoring_rules: ScoringRules | None = None,
 ) -> FastAPI:
     selected_database = Path(database) if database else database_path()
+    selected_public_base_url = configured_public_base_url()
     selected_secret_key = secret_key if secret_key is not None else configured_secret_key()
     selected_session_ttl_seconds = (
         session_ttl_seconds if session_ttl_seconds is not None else configured_session_ttl_seconds()
@@ -303,6 +305,7 @@ def create_app(
 
     app = FastAPI(title="QR Heist x Tech Rush API", version="1.0.0", lifespan=lifespan)
     app.state.database_path = selected_database
+    app.state.public_base_url = selected_public_base_url
     app.state.secret_key = selected_secret_key
     app.state.session_ttl = timedelta(seconds=selected_session_ttl_seconds)
     app.state.rate_limiter = rate_limiter or SlidingWindowRateLimiter()

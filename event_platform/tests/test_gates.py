@@ -8,6 +8,7 @@ import qrcode
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import configured_public_base_url
 from app.db import connect
 from app.main import create_app
 from app.routes.qr import png_from_qr_matrix
@@ -16,6 +17,43 @@ from conftest import create_team, csrf_headers, join_participant, setup_admin
 
 SECRET_KEY = "test-only-secret-key-with-at-least-32-bytes"
 BASE_TIME = datetime(2026, 12, 30, 10, 0, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize(
+    "public_base_url",
+    [
+        "http://host/?",
+        "http://host/#",
+        "http://host/subpath",
+        "ftp://host",
+        "http://",
+        "http://host:invalid",
+        "http://user:pass@host",
+    ],
+)
+def test_public_base_url_rejects_malformed_values_and_create_app_fails_fast(
+    monkeypatch, tmp_path, public_base_url
+):
+    monkeypatch.setenv("PUBLIC_BASE_URL", public_base_url)
+    with pytest.raises(ValueError, match="PUBLIC_BASE_URL"):
+        configured_public_base_url()
+    with pytest.raises(ValueError, match="PUBLIC_BASE_URL"):
+        create_app(tmp_path / "invalid-url.sqlite3", secret_key=SECRET_KEY)
+
+
+@pytest.mark.parametrize(
+    "public_base_url",
+    [
+        "http://192.168.1.100:8000",
+        "http://192.168.1.100:8000/",
+    ],
+)
+def test_public_base_url_normalizes_valid_origins(monkeypatch, tmp_path, public_base_url):
+    monkeypatch.setenv("PUBLIC_BASE_URL", public_base_url)
+    expected = "http://192.168.1.100:8000"
+    assert configured_public_base_url() == expected
+    app = create_app(tmp_path / "valid-url.sqlite3", secret_key=SECRET_KEY)
+    assert app.state.public_base_url == expected
 
 
 class MutableClock:
@@ -124,23 +162,28 @@ def test_stations_are_seeded_and_admin_qr_is_png_encoding_only_station_code(gate
     assert response.content == png_from_qr_matrix(expected_qr.get_matrix())
 
 
-def test_admin_qr_encodes_public_base_url_and_station_scan_accepts_wrapped_url(gate_client, monkeypatch):
+def test_admin_qr_encodes_public_base_url_and_station_scan_accepts_wrapped_url(
+    gate_client, monkeypatch, tmp_path
+):
     client, _ = gate_client
-    setup_admin(client)
     monkeypatch.setenv("PUBLIC_BASE_URL", "http://192.168.1.100:8000")
+    qr_app = create_app(tmp_path / "public-url.sqlite3", secret_key=SECRET_KEY)
+    with TestClient(qr_app) as qr_client:
+        setup_admin(qr_client)
 
-    response = client.get("/api/v1/admin/stations/STN-02/qr.png")
-    assert response.status_code == 200
-    expected_qr = qrcode.QRCode(
-        version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_M,
-        box_size=10,
-        border=4,
-    )
-    expected_qr.add_data("http://192.168.1.100:8000/?station=STN-02")
-    expected_qr.make(fit=True)
-    assert response.content == png_from_qr_matrix(expected_qr.get_matrix())
+        response = qr_client.get("/api/v1/admin/stations/STN-02/qr.png")
+        assert response.status_code == 200
+        expected_qr = qrcode.QRCode(
+            version=None,
+            error_correction=qrcode.constants.ERROR_CORRECT_M,
+            box_size=10,
+            border=4,
+        )
+        expected_qr.add_data("http://192.168.1.100:8000/?station=STN-02")
+        expected_qr.make(fit=True)
+        assert response.content == png_from_qr_matrix(expected_qr.get_matrix())
 
+    setup_admin(client)
     _, members = provision_team(client, "Alpha")
     participant = members[0]["client"]
     url_scan = participant.post(

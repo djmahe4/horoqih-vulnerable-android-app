@@ -9,7 +9,6 @@ import qrcode
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from ..config import configured_public_base_url
 from ..services.stations import normalize_station_code
 from ..services.gates import GateError
 
@@ -92,6 +91,7 @@ def create_qr_router(
     @router.get("/api/v1/admin/stations/{station_code}/qr.png")
     def station_qr(
         station_code: str,
+        request: Request,
         connection: Annotated[sqlite3.Connection, Depends(get_db_dependency)],
         _: Annotated[sqlite3.Row, Depends(admin_dependency)],
     ):
@@ -107,7 +107,7 @@ def create_qr_router(
             box_size=10,
             border=4,
         )
-        base_url = configured_public_base_url()
+        base_url = request.app.state.public_base_url
         payload = f"{base_url}/?station={quote(station_code)}" if base_url else station_code
         qr.add_data(payload)
         qr.make(fit=True)
