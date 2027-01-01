@@ -10,8 +10,32 @@
   let cameraStream = null;
   let scanInterval = null;
   let lastState = null;
+  let pendingDeepLinkScan = false;
 
   const $ = (id) => document.getElementById(id);
+  const STATION_CODES = new Set(["STN-01", "STN-02", "STN-03", "STN-04"]);
+
+  function extractStationCode(value) {
+    const candidate = (value || "").trim();
+    if (STATION_CODES.has(candidate.toUpperCase())) return candidate.toUpperCase();
+    try {
+      const url = new URL(candidate);
+      if (
+        !["http:", "https:"].includes(url.protocol) ||
+        !url.hostname ||
+        url.username ||
+        url.password ||
+        url.pathname !== "/" ||
+        url.hash ||
+        url.searchParams.getAll("station").length !== 1 ||
+        [...url.searchParams.keys()].some((key) => key !== "station")
+      ) return null;
+      const code = url.searchParams.get("station").toUpperCase();
+      return STATION_CODES.has(code) ? code : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   function getCookie(name) {
     const parts = document.cookie.split(";");
@@ -96,6 +120,12 @@
     $("join-view").classList.add("hidden");
     $("app-view").classList.remove("hidden");
     $("bottom-nav").classList.remove("hidden");
+    if (pendingDeepLinkScan) {
+      pendingDeepLinkScan = false;
+      switchTab("scan");
+      $("scan-submit-btn").classList.add("scan-confirm-highlight");
+      $("scan-submit-btn").focus({ preventScroll: true });
+    }
 
     $("team-alias").textContent = state.team.alias;
     $("participant-name").textContent = state.participant.display_name || "";
@@ -292,8 +322,12 @@
   }
 
   async function submitScan(code) {
-    const clean = (code || "").trim().toUpperCase();
-    if (!clean) return;
+    const clean = extractStationCode(code);
+    if (!clean) {
+      showBanner($("scan-result"), "Enter a station code such as STN-01 or scan its station QR.", "err");
+      return;
+    }
+    $("station-code-input").value = clean;
     const btn = $("scan-submit-btn");
     btn.disabled = true;
     try {
@@ -360,8 +394,13 @@
           const codes = await detector.detect(video);
           if (codes.length > 0 && codes[0].rawValue) {
             stopCamera();
-            $("station-code-input").value = codes[0].rawValue;
-            await submitScan(codes[0].rawValue);
+            const stationCode = extractStationCode(codes[0].rawValue);
+            if (stationCode) {
+              $("station-code-input").value = stationCode;
+              await submitScan(stationCode);
+            } else {
+              showBanner($("scan-result"), "This QR does not contain a valid station code.", "err");
+            }
           }
         } catch (_) {}
       }, 450);
@@ -409,6 +448,9 @@
 
   $("camera-toggle-btn").addEventListener("click", toggleCamera);
   $("scan-submit-btn").addEventListener("click", () => submitScan($("station-code-input").value));
+  $("station-code-input").addEventListener("input", () => {
+    $("scan-submit-btn").classList.remove("scan-confirm-highlight");
+  });
 
   document.querySelectorAll("#bottom-nav button").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -417,6 +459,23 @@
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && lastState) pollState();
   });
+
+  const initialUrl = new URL(window.location.href);
+  const deepLinkValues = initialUrl.searchParams.getAll("station");
+  if (initialUrl.searchParams.has("station")) {
+    if (deepLinkValues.length === 1) {
+      const stationCode = extractStationCode(deepLinkValues[0]);
+      if (stationCode) {
+        $("station-code-input").value = stationCode;
+        pendingDeepLinkScan = true;
+      }
+    }
+    window.history.replaceState({}, "", initialUrl.pathname + initialUrl.hash);
+  }
+  if (!("BarcodeDetector" in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $("scan-helper").textContent =
+      "On iPhone, scan the station QR with your regular Camera app or type the code below.";
+  }
 
   pollState();
   pollTimer = setInterval(pollState, POLL_MS);

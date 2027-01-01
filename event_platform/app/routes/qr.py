@@ -3,11 +3,13 @@ import struct
 import zlib
 from binascii import crc32
 from typing import Annotated, Callable, Literal
+from urllib.parse import quote
 
 import qrcode
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from ..services.stations import normalize_station_code
 from ..services.gates import GateError
 
 
@@ -37,7 +39,7 @@ class StrictModel(BaseModel):
 
 
 class ScanRequest(StrictModel):
-    station_code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
+    station_code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)]
     device_reg_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 
 
@@ -73,19 +75,23 @@ def create_qr_router(
                 "Too many station scans. Please wait before trying again.",
             )
         try:
+            station_code = normalize_station_code(body.station_code)
             return request.app.state.gate_service.evaluate(
                 connection,
                 team_id=session["team_id"],
                 participant_id=session["participant_id"],
                 device_reg_id=session["device_reg_id"],
-                station_code=body.station_code,
+                station_code=station_code,
             )
+        except ValueError as exc:
+            raise make_api_error(422, "INVALID_STATION", str(exc)) from exc
         except GateError as exc:
             raise make_api_error(exc.status_code, exc.code, exc.message, exc.details) from exc
 
     @router.get("/api/v1/admin/stations/{station_code}/qr.png")
     def station_qr(
         station_code: str,
+        request: Request,
         connection: Annotated[sqlite3.Connection, Depends(get_db_dependency)],
         _: Annotated[sqlite3.Row, Depends(admin_dependency)],
     ):
@@ -101,7 +107,9 @@ def create_qr_router(
             box_size=10,
             border=4,
         )
-        qr.add_data(station_code)
+        base_url = request.app.state.public_base_url
+        payload = f"{base_url}/?station={quote(station_code)}" if base_url else station_code
+        qr.add_data(payload)
         qr.make(fit=True)
         png = png_from_qr_matrix(qr.get_matrix(), scale=qr.box_size)
         return Response(

@@ -3,7 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="QR Heist">
+  <meta name="theme-color" content="#0e0e0e">
   <title>QR Heist x Tech Rush</title>
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -77,7 +83,7 @@
       <section id="tab-scan" class="hidden">
         <div class="card">
           <h2>Scan Station QR</h2>
-          <p class="muted">Tap below to open camera, or enter the station code manually.</p>
+          <p id="scan-helper" class="muted">Tap below to open camera, or enter the station code manually.</p>
           <button id="camera-toggle-btn" class="primary">Open Camera</button>
           <video id="qr-video" class="hidden" playsinline muted></video>
           <p id="camera-note" class="muted small hidden"></p>
@@ -87,7 +93,7 @@
           <h3>Manual Station Code</h3>
           <label for="station-code-input">Station Code</label>
           <input id="station-code-input" class="mono" placeholder="STN-01" maxlength="16" autocomplete="off">
-          <button id="scan-submit-btn" class="primary">Unlock Station</button>
+          <button id="scan-submit-btn" class="primary">Confirm Scan</button>
           <div id="scan-result" class="banner hidden" style="margin-top:12px;"></div>
           <p id="scan-cooldown" class="muted small mono hidden"></p>
         </div>
